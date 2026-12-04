@@ -137,8 +137,16 @@ function hallplatstabell(d, i) {
   avg.forEach((a) => { skyltAntal[a.skylt] = (skyltAntal[a.skylt] || 0) + 1; });
   const skyltOrd = Object.keys(skyltAntal).sort((a, b) => skyltAntal[b] - skyltAntal[a]);
   const mot = skyltOrd[0] || d.mot;
-  const suf = Object.fromEntries(skyltOrd.map((s, k) => [s, k === 0 ? '' : 'abcdefghij'[k - 1]]));
-  const anvAnm = new Set(avg.filter((a) => a.a).map((a) => a.a));
+  // Andra destinationer än den vanliga blir anmärkningar ("Går till …") med nästa lediga bokstav.
+  const anm = { ...d.anm }, skyltAnm = {};
+  let nasta = 'A'.charCodeAt(0);
+  skyltOrd.slice(1).forEach((sk) => {
+    while (anm[String.fromCharCode(nasta)]) nasta++;
+    const k = String.fromCharCode(nasta); anm[k] = `Går till ${sk}.`; skyltAnm[sk] = k;
+  });
+  const da = { ...d, anm };
+  avg.forEach((a) => { a.k = [a.a, skyltAnm[a.skylt]].filter(Boolean).sort(); });
+  const anvAnm = new Set(avg.flatMap((a) => a.k));
   const grupper = DAGTYP.map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t)]).filter(([, v]) => v.length);
   if (!grupper.length) return { titel: hpl, html: `<p class="status">Inga avgångar från ${esc(hpl)} med linje ${esc(d.linje)}.</p>` };
   const timmar = [...new Set(avg.map((a) => Math.floor(a.t / 3600)))].sort((a, b) => a - b);
@@ -148,10 +156,9 @@ function hallplatstabell(d, i) {
       const deps = lista.filter((a) => Math.floor(a.t / 3600) === h);
       if (!deps.length) return `<td>${SR('Inga avgångar')}</td>`;
       return '<td>' + deps.map((a) => {
-        const s = suf[a.skylt], mm = String(Math.floor(a.t / 60) % 60).padStart(2, '0');
-        const upph = (s ? `<span class="l">${esc(d.linje)}${s}</span>` : '') + (a.a ? (s ? ` ${a.a}` : a.a) : '');
-        const syn = `<span class="m">${mm}</span>` + (upph ? `<sup>${upph}</sup>` : '');
-        const tal = `${hh}:${mm}` + (s ? ` linje ${esc(d.linje)} mot ${esc(a.skylt)}` : '') + (a.a ? `, anmärkning ${a.a}: ${anmText(d, a.a)}` : '') + '.';
+        const mm = String(Math.floor(a.t / 60) % 60).padStart(2, '0');
+        const syn = `<span class="m">${mm}</span>` + (a.k.length ? `<sup>${a.k.join('')}</sup>` : '');
+        const tal = `${hh}:${mm}` + a.k.map((k) => `, anmärkning ${k}: ${anmText(da, k)}`).join('') + '.';
         return `<span class="avg"><span aria-hidden="true">${syn}</span>${SR(tal)}</span>`;
       }).join(' ') + '</td>';
     }).join('');
@@ -172,15 +179,15 @@ function hallplatstabell(d, i) {
     restidHtml = `<section class="restid-sek" aria-labelledby="restid"><h2 id="restid">Restid från ${esc(hpl)}<span class="enhet" aria-hidden="true">, minuter (median)</span></h2>`
       + `<ol class="linjediagram restid">${pkt.join('')}</ol></section>`;
   }
-  const legend = skyltOrd.map((s) => `<li><span class="lbadge" aria-hidden="true">${esc(d.linje)}${suf[s]}</span><span class="sr-only">Linje ${esc(d.linje)}${suf[s] ? ' variant ' + suf[s] : ''}: </span>mot ${esc(s)}</li>`).join('');
+  const legend = `<li><span class="lbadge" aria-hidden="true">${esc(d.linje)}</span><span class="sr-only">Linje ${esc(d.linje)}: </span>mot ${esc(mot)}</li>`;
   const forkl = '<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2><p>Tiderna avser tidigast möjliga avgångstid.</p>'
-    + '<p>Varje rad är en timme och talen är minuter. Ett upphöjt linjenummer visar att turen har en annan destination än den vanliga.</p></section>';
+    + '<p>Varje rad är en timme och talen är minuter. En bokstav efter minuttalet hänvisar till Anmärkningar.</p></section>';
   return {
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
     html: huvud(d, `<span class="linjer" aria-hidden="true"><span class="nr">${esc(d.linje)}</span></span><span>&nbsp;${SR('Hållplats ')}${esc(hpl)}</span>`,
       `${mode} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg)
       + `<main>${restidHtml}<div class="info"><section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
-      + `${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
+      + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };
 }
 

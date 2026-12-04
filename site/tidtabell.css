@@ -88,7 +88,7 @@ td{padding:1px 5px}
 .hpl-tabell td{vertical-align:top;padding:6px 10px;white-space:normal;border-left:1px solid #fff}
 .avg{display:inline-block;margin:0 14px 2px 0;white-space:nowrap}
 .avg .m{font-size:1rem;font-weight:600}
-.avg sup{font-size:.7rem;font-weight:700;margin-left:2px}
+.avg sup{font-size:.7rem;font-weight:700;margin-left:2px;color:var(--ink)}
 .avg sup .l{color:var(--mode)}
 .restid-sek{padding:14px 24px 0}
 .restid-sek h2{font-size:1rem;margin:0}

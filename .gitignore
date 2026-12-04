@@ -1,0 +1,3 @@
+site/data/
+*.zip
+__pycache__/

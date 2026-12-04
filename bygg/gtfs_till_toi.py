@@ -1,0 +1,403 @@
+"""Gör tidtabells-XML i samma format som SL:s TOI-export, fast från SL:s öppna GTFS-data (Trafiklab, GTFS Regional "sl").
+Resultatet körs sedan med tidtabell_v8.py eller bygg_paket.py precis som riktiga TOI-filer.
+
+    python3 gtfs_till_toi.py sl.zip --linje 74 --linje 1 --ut xml_gtfs [--hallplatser] [--fran 2026-12-13] [--till 2027-01-31]
+
+Hämta sl.zip:  curl -o sl.zip "https://opendata.samtrafiken.se/gtfs/sl/sl.zip?key=DIN_NYCKEL"
+
+Det som GTFS saknar och som räknas fram här:
+- Dagtyper: varje tur har bara en lista med datum. En tur hör till Måndag–fredag, Lördag eller Söndag och helgdag
+  om den går minst hälften av de vanliga dagarna av den typen i perioden (helgdagar och aftnar räknas inte som vanliga).
+- Anmärkningar: avvikelser från mönstret blir anmärkningar ("Går inte 22 december–2 januari", "Går endast fredagar").
+- Giltighet: från --fran (annars idag) till sista dagen linjen har data. Upptäcks ett tidtabellsskifte i perioden
+  börjar perioden vid skiftet.
+- Fritextanmärkningar från trafikplaneringen finns inte i GTFS.
+"""
+import csv, io, sys, zipfile, argparse, re
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+TRAFIKSLAG = {'700': 'Buss', '1000': 'Pendelbåt', '401': 'Tunnelbana', '100': 'Pendeltåg', '900': 'Spårvagn'}
+LOKALBANA = {'Roslagsbanan', 'Saltsjöbanan'}
+ALLMAN = 'Avvikande tider kan förekomma bland annat vid storhelger. Sök din resa i SL-appen eller på sl.se.'
+MAN = ['', 'januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december']
+VDAG = ['måndagar', 'tisdagar', 'onsdagar', 'torsdagar', 'fredagar', 'lördagar', 'söndagar']
+KAT = {'MF': ('Måndag-fredag', [1, 2, 3, 4, 5]), 'L': ('Lördag', [6]), 'S': ('Söndag och helgdag', [7, 8])}
+
+
+# ---------- svenska helgdagar och aftnar ----------
+def pask(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25; g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    return date(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def helgdagar(y):
+    p = pask(y)
+    mids = next(date(y, 6, d) for d in range(20, 27) if date(y, 6, d).weekday() == 5)
+    alla = next(date(y, 10, 31) + timedelta(d) for d in range(7) if (date(y, 10, 31) + timedelta(d)).weekday() == 5)
+    helg = {date(y, 1, 1), date(y, 1, 6), p - timedelta(2), p, p + timedelta(1), date(y, 5, 1), p + timedelta(39),
+            p + timedelta(49), date(y, 6, 6), mids, alla, date(y, 12, 25), date(y, 12, 26)}
+    afton = {date(y, 12, 24), date(y, 12, 31), p - timedelta(1), mids - timedelta(1), p + timedelta(48)}
+    return helg, afton
+
+
+def kategori(d, helg):
+    if d in helg or d.weekday() == 6: return 'S'
+    return 'L' if d.weekday() == 5 else 'MF'
+
+
+def ds(d): return f'{d.day} {MAN[d.month]}'
+
+
+# ---------- inläsning ----------
+class Feed:
+    def __init__(self, kalla):
+        self.kalla = Path(kalla)
+        self.zip = zipfile.ZipFile(self.kalla) if self.kalla.suffix == '.zip' else None
+
+    def rader(self, namn):
+        if self.zip:
+            with self.zip.open(namn) as fh:
+                yield from csv.DictReader(io.TextIOWrapper(fh, encoding='utf-8-sig'))
+        else:
+            with open(self.kalla / namn, encoding='utf-8-sig') as fh:
+                yield from csv.DictReader(fh)
+
+
+def tid(t):
+    h, m, s = map(int, t.split(':')); return h * 3600 + m * 60 + s
+
+
+def tidstr(sek):
+    off, r = divmod(sek, 86400); return off, f'{r // 3600:02d}:{r % 3600 // 60:02d}:{r % 60:02d}'
+
+
+SL_AGENCY = '14010000000001001'
+
+
+def las(feed, linjer=None):
+    """Läser det som behövs för de valda linjerna (None = alla SL:s linjer). Anropen sparas kompakt för att rymmas i minnet."""
+    routes = {r['route_id']: r for r in feed.rader('routes.txt')
+              if r['agency_id'] == SL_AGENCY and (linjer is None or r['route_short_name'] in linjer)}
+    trips = {t['trip_id']: t for t in feed.rader('trips.txt') if t['route_id'] in routes}
+    tjanster = {t['service_id'] for t in trips.values()}
+    datum = defaultdict(set)
+    for c in feed.rader('calendar.txt'):
+        if c['service_id'] not in tjanster: continue
+        d = datetime.strptime(c['start_date'], '%Y%m%d').date(); slut = datetime.strptime(c['end_date'], '%Y%m%d').date()
+        dagar = [c[x] == '1' for x in ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')]
+        while d <= slut:
+            if dagar[d.weekday()]: datum[c['service_id']].add(d)
+            d += timedelta(1)
+    for c in feed.rader('calendar_dates.txt'):
+        if c['service_id'] in tjanster:
+            d = datetime.strptime(c['date'], '%Y%m%d').date()
+            (datum[c['service_id']].add if c['exception_type'] == '1' else datum[c['service_id']].discard)(d)
+    stopp = {s['stop_id']: {'stop_name': s['stop_name'], 'parent_station': s.get('parent_station', '')} for s in feed.rader('stops.txt')}
+    operator = {a['trip_id']: a['organization_name'] for a in feed.rader('attributions.txt') if a['trip_id'] in trips and a.get('is_operator') == '1'}
+    st = defaultdict(list); intern = {}
+    for r in feed.rader('stop_times.txt'):
+        t = trips.get(r['trip_id'])
+        if t is None: continue
+        omr = stopp[r['stop_id']]['parent_station'] or r['stop_id']
+        skylt = r['stop_headsign'] or t['trip_headsign']
+        skylt = intern.setdefault(skylt, skylt)
+        st[r['trip_id']].append((int(r['stop_sequence']), omr, tid(r['arrival_time']), tid(r['departure_time']),
+                                 r['pickup_type'] != '1', r['drop_off_type'] != '1', skylt, r.get('timepoint') == '1'))
+    per_linje = defaultdict(list)
+    for tid_, t in trips.items(): per_linje[(t['route_id'], t['direction_id'])].append(tid_)
+    return routes, trips, datum, stopp, operator, st, per_linje
+
+
+# ---------- turer ----------
+def turer_for(trip_ids, trips, datum, st, operator):
+    """Slår ihop turer med exakt samma tider (GTFS delar ofta upp en tur på flera trip_id med olika datum)."""
+    sammanslagna = {}
+    for tid_ in trip_ids:
+        anrop = [a[1:] for a in sorted(st.get(tid_, []))]
+        if not anrop: continue
+        j = sammanslagna.setdefault(tuple(anrop), {'anrop': anrop, 'datum': set(), 'operator': Counter()})
+        j['datum'] |= datum.get(trips[tid_]['service_id'], set())
+        j['operator'][operator.get(tid_, '')] += 1
+    return list(sammanslagna.values())
+
+
+def sla_ihop_varianter(turer, fran, till):
+    # Turer med samma hållplatser och samma avgångstid från start men små tidsskillnader längre fram (t.ex. lovvarianter)
+    # räknas som samma tur. Tiderna tas från varianten som går flest dagar.
+    helg = set().union(*(helgdagar(y)[0] for y in range(fran.year, till.year + 1)))
+    grupper = defaultdict(list)
+    for j in turer:
+        j = {**j, 'datum': {d for d in j['datum'] if fran <= d <= till}}
+        if not j['datum']: continue
+        typer = frozenset(kategori(d, helg) for d in j['datum'] if d not in helg)   # slå bara ihop varianter för samma sorts dagar
+        grupper[(tuple(a[0] for a in j['anrop']), j['anrop'][0][2], typer)].append(j)
+    ut = []
+    for g in grupper.values():
+        g.sort(key=lambda j: -len(j['datum'])); bas = dict(g[0]); bas['datum'] = set().union(*(j['datum'] for j in g))
+        bas['operator'] = sum((j['operator'] for j in g), Counter()); ut.append(bas)
+    return ut
+
+
+def hitta_skifte(turer, fran, till):
+    """Ett tidtabellsskifte = ett datum där många turer slutar före och många börjar på/efter."""
+    spann = [(min(d), max(d)) for j in turer if (d := [x for x in j['datum'] if fran <= x <= till])]
+    if not spann: return None
+    bast, poang = None, 0
+    for kand in sorted({a for a, _ in spann if a > fran}):
+        fore = sum(1 for _, b in spann if b < kand); efter = sum(1 for a, _ in spann if a >= kand)
+        if fore >= 0.2 * len(spann) and efter >= 0.2 * len(spann) and fore + efter > poang: bast, poang = kand, fore + efter
+    return bast
+
+
+def intervall(dagar, alla_vanliga):
+    """Slår ihop datum till sammanhängande intervall, räknat över de vanliga dagarna av samma typ."""
+    ordn = sorted(alla_vanliga); pos = {d: i for i, d in enumerate(ordn)}; ut = []
+    for d in sorted(dagar):
+        if ut and pos[d] == pos[ut[-1][1]] + 1: ut[-1][1] = d
+        else: ut.append([d, d])
+    return ut
+
+
+def fmt_int(iv):
+    delar = [ds(a) if a == b else f'{ds(a)}–{ds(b)}' for a, b in iv]
+    return ', '.join(delar[:-1]) + ' och ' + delar[-1] if len(delar) > 1 else delar[0]
+
+
+def klassa(turer, fran, till):
+    """Ger varje tur sina dagtyper och eventuell anmärkningstext."""
+    helg, afton = set(), set()
+    for y in range(fran.year, till.year + 1):
+        h, a = helgdagar(y); helg |= h; afton |= a
+    dagar = [fran + timedelta(i) for i in range((till - fran).days + 1)]
+    vanliga = {k: {d for d in dagar if kategori(d, helg) == k and d not in helg and d not in afton} for k in KAT}
+    ut = []
+    for j in turer:
+        D = {d for d in j['datum'] if fran <= d <= till}
+        if not D: continue
+        kat = [k for k in KAT if vanliga[k] and len(D & vanliga[k]) >= 0.5 * len(vanliga[k])]
+        texter = []
+        if not kat:
+            # Går sällan: bara vissa veckodagar eller några enstaka datum. Turer som bara går på helgdagar/aftnar hoppas över.
+            vd = Counter(d.weekday() for d in D if any(d in v for v in vanliga.values()))
+            if not vd: continue
+            kc = Counter(kategori(d, helg) for d in D if any(d in v for v in vanliga.values()))
+            k = max(KAT, key=lambda x: (kc[x], -list(KAT).index(x)))   # vid lika: MF före L före S
+            kat = [k]
+            veckodagar = [w for w in range(7) if vd[w] and vd[w] >= 0.5 * sum(1 for d in vanliga[k] if d.weekday() == w)]
+            if veckodagar and set(vd) == set(veckodagar):
+                texter.append('Går endast ' + ', '.join(VDAG[w] for w in veckodagar))
+                saknas = {d for d in vanliga[k] if d.weekday() in veckodagar} - D
+            else:
+                vanl = sorted(D & vanliga[k]); texter.append('Går endast ' + fmt_int(intervall(vanl, vanliga[k]))); saknas = set()
+        else:
+            saknas = set().union(*(vanliga[k] - D for k in kat))
+        if saknas:
+            gar = sorted(D & set().union(*(vanliga[k] for k in kat)))
+            if gar and all(d < gar[0] for d in saknas): texter.append(f'Går från {ds(gar[0])}')
+            elif gar and all(d > gar[-1] for d in saknas): texter.append(f'Går till och med {ds(gar[-1])}')
+            else:
+                iv = intervall(saknas, set().union(*(vanliga[k] for k in kat)))
+                if len(iv) <= 4: texter.append('Går inte ' + fmt_int(iv))
+                else:
+                    alla_k = set().union(*(vanliga[k] for k in kat))
+                    vd = [w for w in range(7) if (n := sum(1 for d in alla_k if d.weekday() == w)) and sum(1 for d in saknas if d.weekday() == w) >= 0.8 * n]
+                    rest = {d for d in saknas if d.weekday() not in vd}
+                    if vd and len(intervall(rest, alla_k) if rest else []) <= 2:
+                        texter.append('Går inte ' + ', '.join(VDAG[w] for w in vd) + (', inte heller ' + fmt_int(intervall(rest, alla_k)) if rest else ''))
+                    else: texter.append(f'Går inte alla dagar ({len(gar)} av {len(alla_k)} dagar)')
+        extra = D - set().union(*(vanliga[k] for k in kat)) - helg - afton
+        if extra and len(extra) <= 6: texter.append('Går även ' + fmt_int([[d, d] for d in sorted(extra)]))
+        ut.append({**j, 'kat': kat, 'text': '. '.join(texter) + '.' if texter else ''})
+    return ut
+
+
+# ---------- ordning på hållplatser ----------
+def ordna(sekvenser):
+    """Slår ihop turernas hållplatsföljder till en ordning (topologisk sortering, varianter infogas där de hör hemma)."""
+    noder, kanter, ingrad, pos = [], defaultdict(dict), Counter(), defaultdict(list)   # dict: stabil ordning oberoende av hashfrö
+    for s in sekvenser:
+        for i, n in enumerate(s):
+            if n not in pos: noder.append(n)
+            pos[n].append(i / max(1, len(s) - 1))
+        for a, b in zip(s, s[1:]):
+            if b not in kanter[a]: kanter[a][b] = True; ingrad[b] += 1
+    medel = {n: sum(p) / len(p) for n, p in pos.items()}
+    vikt = {n: len(p) for n, p in pos.items()}
+    klara, ut = [n for n in noder if ingrad[n] == 0], []
+    while klara:
+        # Fortsätt helst på samma gren (efterföljare till förra hållplatsen), annars den mest trafikerade grenen.
+        forra = set(kanter[ut[-1]]) if ut else set()
+        klara.sort(key=lambda n: (n not in forra, -vikt[n], medel[n])); n = klara.pop(0); ut.append(n)
+        for b in kanter[n]:
+            ingrad[b] -= 1
+            if ingrad[b] == 0: klara.append(b)
+    ut += sorted((n for n in noder if n not in ut), key=lambda n: medel[n])   # cykler: lägg resten efter medelposition
+    return ut
+
+
+def med_forekomst(anrop):
+    sett = Counter(); ut = []
+    for a in anrop:
+        sett[a[0]] += 1; ut.append(((a[0], sett[a[0]]), a))
+    return ut
+
+
+# ---------- XML ----------
+def skylt_delar(s):
+    prim, _, via = s.partition(' via '); return prim.strip(), via.strip()
+
+
+def skriv_xml(fil, namn, linje, route, fran, till, mode, operator, turer, ordning, stopp, startindex=0, hallplats=False, beskrivning=''):
+    """Skriver en TOI-liknande XML. ordning = lista av (område, förekomst); startindex>0 ger en hållplatstabell."""
+    doc = ET.Element('Document', ID=fil.stem, Name=namn, CreatedDateTime=datetime.now().isoformat(timespec='seconds'), Source='GTFS')
+    ET.SubElement(doc, 'DocumentValidity', ValidFromDate=fran.isoformat(), ValidUptoDate=till.isoformat())
+    tt = ET.SubElement(doc, 'Timetable', TransportMode=mode, Description=beskrivning)
+    ET.SubElement(tt, 'Contractor', Name=operator)
+    ET.SubElement(tt, 'Note', NoteExplanationID='NIDG001')
+    dol = ET.SubElement(tt, 'DirectionOfLine'); ET.SubElement(dol, 'IsOnLine', Designation=linje, Gid=route)
+    ordning = ordning[startindex:]
+    idx = {n: str(i + 1) for i, n in enumerate(ordning)}
+    # destinationer per anrop
+    dd = Counter()
+    for j in turer:
+        for k, a in med_forekomst(j['anrop']):
+            if k in idx and a[3 if k == ordning[0] else 4]: dd[a[5]] += 1
+    dd_id = {s: f'DD{i + 1}' for i, (s, _) in enumerate(dd.most_common())}
+    tot = sum(dd.values()) or 1
+    for s, n in dd.most_common():
+        p, v = skylt_delar(s)
+        ET.SubElement(tt, 'DestinationDisplay', ID=dd_id[s], ForJourneyPercentage=f'{100 * n / tot:.1f}', Designation=linje, PrimaryName=p, SecondaryName=v)
+    lp = ET.SubElement(tt, 'LinePattern')
+    andelar = radandelar(turer, ordning, hallplats)
+    for i, n in enumerate(ordning):
+        pct = andelar[n]
+        it = ET.SubElement(lp, 'LinePatternItem', ID=idx[n], SequenceCount=str(i + 1),
+                           IsUsedAsTimingPointPercentage=f'{pct:.0f}', IsExcludedFromPresentationYesNo='NO')
+        ET.SubElement(it, 'StopPoint', Name=stopp[n[0]]['stop_name'], Gid=n[0])
+    # anmärkningar
+    nyckel = {}
+    for t, _ in Counter(j['text'] for j in turer if j['text']).most_common():
+        nyckel[t] = chr(ord('A') + len(nyckel)) if len(nyckel) < 26 else 'Z' + str(len(nyckel))
+    for kat, (gnamn, koder) in KAT.items():
+        if not any(kat in j['kat'] for j in turer): continue   # ingen trafik den här dagtypen
+        g = ET.SubElement(tt, 'DayTypeGroup', Name=gnamn)
+        for c in koder: ET.SubElement(g, 'DayType', Code=str(c))
+        et = ET.SubElement(ET.SubElement(g, 'TimeBand'), 'ExplicitTimes')
+        for j in sorted((j for j in turer if kat in j['kat']), key=lambda j: j['anrop'][0][2]):
+            anrop = [(k, a) for k, a in med_forekomst(j['anrop']) if k in idx]
+            if hallplats:   # hållplatstabell: turen måste ta upp passagerare vid hållplatsen
+                if not anrop or anrop[0][0] != ordning[0] or not anrop[0][1][3]: continue
+            off, st = tidstr(anrop[0][1][2])
+            sj = ET.SubElement(et, 'ServiceJourney', PlannedStartDayOffset=str(off), PlannedStartTime=st)
+            for n, (k, a) in enumerate(anrop):
+                ank, avg = n > 0 and a[4], n < len(anrop) - 1 and a[3]
+                if not ank and not avg: continue   # varken på- eller avstigning: turen stannar inte här
+                c = ET.SubElement(sj, 'Call', LinePatternItemID=idx[k])
+                if ank:
+                    o, s = tidstr(a[1]); ET.SubElement(c, 'Arrival', DayOffset=str(o), LatestTime=s)
+                if avg:
+                    o, s = tidstr(a[2]); ET.SubElement(c, 'Departure', DayOffset=str(o), EarliestTime=s, DestinationDisplayID=dd_id.get(a[5], 'DD1'))
+            if j['text']: ET.SubElement(sj, 'Note', NoteExplanationID=f'NID{nyckel[j["text"]]}')
+    ne = ET.SubElement(tt, 'NoteExplanation', ID='NIDG001'); ET.SubElement(ne, 'TextNote', Text=ALLMAN)
+    for t, k in nyckel.items():
+        ne = ET.SubElement(tt, 'NoteExplanation', ID=f'NID{k}', NoteKey=k); ET.SubElement(ne, 'TextNote', Text=t)
+    ET.indent(doc)
+    ET.ElementTree(doc).write(fil, encoding='utf-8', xml_declaration=True)
+
+
+def slug(s): return re.sub(r'[^A-Za-z0-9ÅÄÖåäö]+', '_', s).strip('_')
+
+
+class IngenTrafik(Exception):
+    pass
+
+
+def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=None, till=None):
+    """Turer, hållplatsordning och giltighet för en linje och riktning. fran/till (date) styr perioden, annars räknas den ut."""
+    linje = r['route_short_name']
+    mode = 'Lokalbana' if r.get('route_desc') in LOKALBANA else TRAFIKSLAG.get(r['route_type'], 'Buss')
+    turer = turer_for(trip_ids, trips, datum, st, operator)
+    alla = {d for j in turer for d in j['datum'] if d >= idag}
+    if not alla: raise IngenTrafik('ingen trafik från idag')
+    fast = fran is not None or till is not None
+    fran = fran or min(alla)
+    till = min(till, max(alla)) if till else max(alla)
+    meddelanden = []
+    # Tidtabellsskifte: gäller nuvarande tidtabell mindre än fyra veckor till visas den kommande, annars slutar perioden vid skiftet.
+    for _ in range(3):
+        if fast or not (sk := hitta_skifte(turer, fran, till)): break
+        if (sk - fran).days < 28:
+            meddelanden.append(f'tidtabellsskifte {sk}, perioden börjar där'); fran = sk
+        else:
+            meddelanden.append(f'ny tidtabell från {sk}, perioden slutar dagen före'); till = sk - timedelta(1)
+    turer = klassa(sla_ihop_varianter(turer, fran, till), fran, till)
+    if not turer: raise IngenTrafik(f'inga vanliga turer {fran}–{till}')
+    ordning = ordna([[k for k, _ in med_forekomst(j['anrop'])] for j in turer])
+    op = Counter(); [op.update(j['operator']) for j in turer]; op = op.most_common(1)[0][0]
+    dest = skylt_delar(Counter(j['anrop'][0][5] for j in turer).most_common(1)[0][0])[0]
+    return dict(linje=linje, mode=mode, turer=turer, ordning=ordning, fran=fran, till=till, operator=op, dest=dest,
+                beskrivning=r.get('route_desc', ''), meddelanden=meddelanden)
+
+
+def radandelar(turer, ordning, hallplats=False):
+    """Andel (procent) av turerna som har hållplatsen som tidpunkt. Sällan trafikerade grenar (<10 %) får 0."""
+    tp = Counter(); passerar = Counter()
+    for j in turer:
+        for k, a in med_forekomst(j['anrop']):
+            passerar[k] += 1; tp[k] += a[6]
+    ut = {}
+    for n in ordning:
+        andel = passerar[n] / max(1, len(turer))
+        ut[n] = 100 * tp[n] / passerar[n] if passerar[n] and (andel >= 0.1 or hallplats) else 0
+    return ut
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('gtfs', help='sl.zip eller uppackad mapp')
+    ap.add_argument('--linje', action='append', help='linjenummer, kan anges flera gånger')
+    ap.add_argument('--alla', action='store_true', help='alla SL:s linjer')
+    ap.add_argument('--ut', default='xml_gtfs')
+    ap.add_argument('--hallplatser', action='store_true', help='gör även en hållplatstabell per hållplats och riktning')
+    ap.add_argument('--fran'); ap.add_argument('--till')
+    a = ap.parse_args()
+    if not a.alla and not a.linje: ap.error('ange --linje eller --alla')
+    ut = Path(a.ut); ut.mkdir(parents=True, exist_ok=True)
+    routes, trips, datum, stopp, operator, st, per_linje = las(Feed(a.gtfs), None if a.alla else set(a.linje))
+    idag = date.today(); antal = Counter()
+    for (route_id, riktning), trip_ids in sorted(per_linje.items(), key=lambda kv: (len(routes[kv[0][0]]['route_short_name']), routes[kv[0][0]]['route_short_name'], kv[0][1])):
+        r = routes[route_id]
+        try:
+            L = forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag,
+                               date.fromisoformat(a.fran) if a.fran else None, date.fromisoformat(a.till) if a.till else None)
+            linje, mode, turer, ordning, fran, till, op, dest = (L[k] for k in ('linje', 'mode', 'turer', 'ordning', 'fran', 'till', 'operator', 'dest'))
+            for m in L['meddelanden']: print(f'  linje {linje} riktning {riktning}: {m}')
+            f = ut / f'G{slug(linje)}_{riktning}.XML'
+            skriv_xml(f, f'Line_{linje}_to_{dest}', linje, route_id, fran, till, mode, op, turer, ordning, stopp, beskrivning=L['beskrivning'])
+            print(f'{f.name}: {mode.lower()} {linje} mot {dest}, {fran}–{till}, {len(turer)} turer, {len(ordning)} hållplatser'); antal['linjetabeller'] += 1
+            if a.hallplatser:
+                for i, n in enumerate(ordning[:-1]):
+                    if not any(k == n and x[3] for j in turer for k, x in med_forekomst(j['anrop'])): continue
+                    hdest = Counter(x[5] for j in turer for k, x in med_forekomst(j['anrop']) if k == n and x[3]).most_common(1)[0][0]
+                    f = ut / f'G{slug(linje)}_{riktning}_{i + 1:02d}_{slug(stopp[n[0]]["stop_name"])}.XML'
+                    skriv_xml(f, f'StopPoint_{stopp[n[0]]["stop_name"]}_L{linje}_to_{skylt_delar(hdest)[0]}', linje, route_id,
+                              fran, till, mode, op, turer, ordning, stopp, startindex=i, hallplats=True)
+                    antal['hållplatstabeller'] += 1
+        except IngenTrafik as e:
+            print(f'  linje {r["route_short_name"]} riktning {riktning}: {e}'); antal['ingen trafik'] += 1
+        except Exception as e:
+            print(f'  FEL linje {r["route_short_name"]} riktning {riktning}: {type(e).__name__}: {e}'); antal['fel'] += 1
+    print('Klart:', dict(antal))
+
+
+if __name__ == '__main__':
+    main()

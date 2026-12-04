@@ -1,0 +1,94 @@
+"""Gör om SL:s GTFS-data till små JSON-filer, en per linje och riktning, som webbsidan läser.
+
+    python3 bygg/gtfs_data.py sl.zip site/data
+
+Logiken för dagtyper, anmärkningar, giltighet och hållplatsordning finns i gtfs_till_toi.py. Här paketeras
+resultatet bara om till JSON. Tider sparas som sekunder efter midnatt på trafikdygnet (kan vara över 86400).
+"""
+import json, re, sys, time
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import gtfs_till_toi as G
+
+def radnyckel(s):
+    m = re.match(r'(\d*)(.*)', s); return (int(m.group(1)) if m.group(1) else 10**6, m.group(2))
+
+
+ORDNING = ['Tunnelbana', 'Pendeltåg', 'Lokalbana', 'Spårvagn', 'Buss', 'Pendelbåt']
+
+
+def linjedata(L, stopp):
+    turer, ordning = L['turer'], L['ordning']
+    andel = G.radandelar(turer, ordning)
+    alla_rader = all(andel[n] > 0 for n in ordning)
+    idx = {n: i for i, n in enumerate(ordning)}
+    # Hållplatser: namn, om den är rad i linjetabellen, om någon tur tar upp resenärer där (då finns en hållplatstabell)
+    pastig = Counter()
+    for j in turer:
+        anr = G.med_forekomst(j['anrop'])
+        for n, (k, a) in enumerate(anr):
+            if a[3] and n < len(anr) - 1: pastig[k] += 1
+    hpl = []
+    for i, n in enumerate(ordning):
+        rad = alla_rader or i in (0, len(ordning) - 1) or andel[n] > 0
+        hpl.append({'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0})
+    skyltar = {}; ut_turer = []
+    anm = {}
+    for t, _ in Counter(j['text'] for j in turer if j['text']).most_common():
+        anm[t] = chr(ord('A') + len(anm)) if len(anm) < 26 else f'Z{len(anm) - 25}'
+    for j in turer:
+        anr = G.med_forekomst(j['anrop']); c = []
+        for n, (k, a) in enumerate(anr):
+            ank = a[1] if n > 0 and a[4] else None
+            avg = a[2] if n < len(anr) - 1 and a[3] else None
+            if ank is None and avg is None: continue
+            s = skyltar.setdefault(G.skylt_delar(a[5])[0], len(skyltar))
+            c.append([idx[k], ank, avg, s])
+        if len(c) < 2: continue
+        t = {'d': j['kat'], 'c': c}
+        if j['text']: t['a'] = anm[j['text']]
+        ut_turer.append(t)
+    return {
+        'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'mot': L['dest'],
+        'giltig': {'fran': L['fran'].isoformat(), 'till': L['till'].isoformat()},
+        'allaRader': alla_rader, 'hpl': hpl, 'skyltar': list(skyltar),
+        'anm': {k: t for t, k in anm.items()}, 'allmant': [G.ALLMAN], 'turer': ut_turer,
+    }
+
+
+def main():
+    kalla, ut = Path(sys.argv[1]), Path(sys.argv[2])
+    (ut / 'linjer').mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    feed = G.Feed(kalla)
+    version = next(feed.rader('feed_info.txt'), {}).get('feed_version', '')
+    routes, trips, datum, stopp, operator, st, per_linje = G.las(feed)
+    print(f'inläst på {time.time() - t0:.0f} s')
+    idag = date.today(); index = {}; antal = Counter()
+    for (route_id, riktning), trip_ids in per_linje.items():
+        r = routes[route_id]
+        try:
+            L = G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag)
+        except G.IngenTrafik:
+            antal['ingen trafik'] += 1; continue
+        d = linjedata(L, stopp)
+        fil = f'{G.slug(L["linje"])}_{riktning}.json'
+        (ut / 'linjer' / fil).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'riktningar': []})
+        post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': d['hpl'][0]['namn'], 'fil': fil,
+                                   'giltig': d['giltig']})
+        antal['riktningar'] += 1
+    linjer = sorted(index.values(), key=lambda p: (ORDNING.index(p['trafikslag']) if p['trafikslag'] in ORDNING else 99,
+                                                  radnyckel(p['linje'])))
+    for p in linjer: p['riktningar'].sort(key=lambda x: x['r'])
+    (ut / 'linjer.json').write_text(json.dumps({'version': version, 'skapad': time.strftime('%Y-%m-%d %H:%M'), 'linjer': linjer},
+                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    storlek = sum(f.stat().st_size for f in (ut / 'linjer').glob('*.json'))
+    print(f'klart på {time.time() - t0:.0f} s: {len(linjer)} linjer, {dict(antal)}, {storlek / 1e6:.1f} MB JSON')
+
+
+if __name__ == '__main__':
+    main()

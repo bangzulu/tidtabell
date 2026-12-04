@@ -1,0 +1,40 @@
+# Tidtabell – prototyp
+
+Välj en SL-linje och se **linjetidtabellen**, eller välj en hållplats och se **hållplatstidtabellen** (stolptidtabellen) för den linjen. Inga tidtabeller genereras i förväg: varje tabell räknas fram i webbläsaren när den efterfrågas.
+
+## Så fungerar det
+
+```
+Trafiklab GTFS (sl.zip, ~60 MB)
+   │  varje natt, GitHub Actions (.github/workflows/bygg.yml)
+   ▼
+bygg/gtfs_data.py  →  site/data/linjer.json            (lista över linjer och riktningar)
+                      site/data/linjer/<linje>_<r>.json (en fil per linje och riktning, 5–150 kB)
+   │  GitHub Pages
+   ▼
+site/index.html + app.js  →  linjetabell eller hållplatstabell, byggd i webbläsaren
+```
+
+- **Det tunga görs en gång per natt:** läsa GTFS, slå ihop turer, räkna fram dagtyper (måndag–fredag, lördag, söndag och helgdag), anmärkningar ("Går inte 22 december–5 januari"), giltighet och hållplatsordning. Logiken finns i `bygg/gtfs_till_toi.py`.
+- **Det lätta görs per förfrågan:** `site/app.js` hämtar en linjes JSON och bygger tabellen. Markup och CSS (`site/tidtabell.css`) är desamma som i de WCAG-granskade HTML-tidtabellerna: tabeller med rubriker, dolda texter för skärmläsare, utskrift i A4 liggande.
+- **Länkar går att dela:** `#linje=74&riktning=1` (linjetabell) och `#linje=74&riktning=1&hallplats=<id>` (hållplatstabell).
+
+## Köra lokalt
+
+```
+curl -o sl.zip "https://opendata.samtrafiken.se/gtfs/sl/sl.zip?key=DIN_NYCKEL"
+python3 bygg/gtfs_data.py sl.zip site/data      # ca 30 s, bara standardbiblioteket
+cd site && python3 -m http.server 8000          # öppna http://localhost:8000
+```
+
+`bygg/gtfs_till_toi.py` kan också skriva XML i samma format som SL:s TOI-export (för `tidtabell_v8.py`).
+
+## Publicering
+
+Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln ligger som hemligheten `STATIC`. GTFS-filen cachas per dygn i Actions så att Trafiklab-kvoten räcker.
+
+## Begränsningar (prototyp)
+
+- Fritextanmärkningar från trafikplaneringen finns inte i GTFS.
+- Hållplatstabellen visar en linje i taget och slår ihop hållplatslägen till hållplats.
+- Kräver JavaScript. I produktion bör en förrenderad version finnas som grund.

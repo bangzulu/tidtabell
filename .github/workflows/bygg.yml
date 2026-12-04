@@ -1,0 +1,66 @@
+name: Bygg och publicera
+
+# Hämtar SL:s GTFS-data, gör om den till en JSON-fil per linje och riktning och publicerar sidan på GitHub Pages.
+# Nyckeln till Trafiklab (GTFS Regional Static) ligger som hemlighet: STATIC.
+on:
+  schedule:
+    - cron: '41 3 * * *'   # varje natt 03:41 UTC (04:41 svensk vintertid), efter att Samtrafiken publicerat dagens data
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bygg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Dagens datum
+        id: datum
+        run: echo "idag=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      # GTFS-filen cachas per dygn, så att flera körningar samma dag (t.ex. efter push) inte förbrukar Trafiklab-kvoten.
+      - name: Cache för GTFS
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: sl.zip
+          key: gtfs-sl-${{ steps.datum.outputs.idag }}
+
+      - name: Hämta GTFS från Trafiklab
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          NYCKEL: ${{ secrets.STATIC }}
+        run: |
+          curl -fsS --retry 3 --compressed -o sl.zip "https://opendata.samtrafiken.se/gtfs/sl/sl.zip?key=${NYCKEL}"
+          ls -la sl.zip
+
+      - name: Gör om till JSON
+        run: python bygg/gtfs_data.py sl.zip site/data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publicera:
+    needs: bygg
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

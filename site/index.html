@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidtabeller – SL (prototyp)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tidtabell.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#resultat">Hoppa till tidtabellen</a>
+<header class="app-head">
+  <p class="titel"><b>Tidtabeller</b> · prototyp</p>
+  <p>Välj en linje för att se linjetidtabellen, eller en hållplats för att se avgångarna därifrån. Byggt från SL:s öppna data (GTFS).</p>
+</header>
+<form id="valj" class="valj" aria-label="Välj tidtabell">
+  <div class="falt">
+    <label for="linje">Linje</label>
+    <select id="linje" required><option value="">Laddar linjer …</option></select>
+  </div>
+  <fieldset class="falt" id="riktning-falt" hidden>
+    <legend>Riktning</legend>
+    <div class="radio" id="riktning"></div>
+  </fieldset>
+  <div class="falt" id="hpl-falt" hidden>
+    <label for="hpl">Visa</label>
+    <select id="hpl"><option value="">Hela linjen (linjetidtabell)</option></select>
+  </div>
+  <button type="submit">Visa tidtabell</button>
+</form>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<div id="resultat" tabindex="-1"></div>
+<footer class="app-fot"><p id="version">Tidtabellerna räknas fram i webbläsaren från förberedd data per linje.</p></footer>
+<noscript><p class="status">Prototypen behöver JavaScript.</p></noscript>
+</body>
+</html>

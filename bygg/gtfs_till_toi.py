@@ -167,9 +167,69 @@ def intervall(dagar, alla_vanliga):
     return ut
 
 
+def fmt_spann(a, b):
+    if a == b: return ds(a)
+    return f'{a.day}–{ds(b)}' if (a.year, a.month) == (b.year, b.month) else f'{ds(a)}–{ds(b)}'
+
+
 def fmt_int(iv):
-    delar = [ds(a) if a == b else f'{ds(a)}–{ds(b)}' for a, b in iv]
+    delar = [fmt_spann(a, b) for a, b in iv]
     return ', '.join(delar[:-1]) + ' och ' + delar[-1] if len(delar) > 1 else delar[0]
+
+
+VDAG_SING = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag']
+FORE_HELG = 'F'   # klass för vardagar före helgdag eller afton (räknas som SL:s "dag före helgdag")
+
+
+def veckodagstext(wd):
+    """[0,1,2,3] -> 'måndag–torsdag', [4] -> 'fredagar', [0,2] -> 'måndagar och onsdagar'."""
+    wd = sorted(wd)
+    if len(wd) > 2 and wd == list(range(wd[0], wd[-1] + 1)): return f'{VDAG_SING[wd[0]]}–{VDAG_SING[wd[-1]]}'
+    namn = [VDAG[w] for w in wd]
+    return ', '.join(namn[:-1]) + ' och ' + namn[-1] if len(namn) > 1 else namn[0]
+
+
+def monster_mf(D, vanl, fore):
+    """Beskriver en vardagstur som veckodagar (+ dag före helgdag), en period och undantag.
+    Ger en lista med meningar, tom om turen går alla vanliga vardagar i perioden."""
+    klass = lambda d: FORE_HELG if d in fore else d.weekday()
+    gar = sorted(D & vanl)
+    if not gar: return []
+    forsta, sista = gar[0], gar[-1]
+    period = {d for d in vanl if forsta <= d <= sista}
+    klasser = Counter(klass(d) for d in period); traffar = Counter(klass(d) for d in D & period)
+    monster = {c for c in klasser if traffar[c] >= 0.5 * klasser[c]}
+    if not monster: monster = {c for c in traffar}
+    vantat = {d for d in period if klass(d) in monster}
+    texter = []
+    # Veckodagar
+    wd = sorted(c for c in monster if c != FORE_HELG)
+    alla_klasser = set(klasser)
+    dagar = ''
+    if monster != alla_klasser:
+        if FORE_HELG in monster:
+            dagar = (veckodagstext(wd) + ' och dag före helgdag') if wd else 'dag före helgdag'
+        elif FORE_HELG in alla_klasser and set(wd) == set(range(5)) & alla_klasser:
+            dagar = 'utom dag före helgdag'
+        else:
+            dagar = veckodagstext(wd) + (', utom dag före helgdag' if FORE_HELG in alla_klasser and 4 not in wd else '')
+    # Period
+    fore_start = any(d < forsta and klass(d) in monster for d in vanl)
+    efter_slut = any(d > sista and klass(d) in monster for d in vanl)
+    per = fmt_spann(forsta, sista) if fore_start and efter_slut else f'från {ds(forsta)}' if fore_start else f'till och med {ds(sista)}' if efter_slut else ''
+    if dagar.startswith('utom'):
+        texter.append(f'Går {per}, inte dag före helgdag' if per else 'Går inte dag före helgdag')
+    elif dagar:
+        texter.append('Går ' + dagar + (f', {per}' if per else ''))
+    elif per:
+        texter.append(f'Går endast {per}' if fore_start and efter_slut else f'Går {per}')
+    saknas = vantat - D
+    if saknas:
+        iv = intervall(saknas, vantat)
+        texter.append('Går inte ' + fmt_int(iv) if len(iv) <= 4 else f'Går inte alla dagar ({len(vantat) - len(saknas)} av {len(vantat)})')
+    extra = sorted((D & vanl) - vantat)
+    if extra and len(extra) <= 6: texter.append('Går även ' + fmt_int([[d, d] for d in extra]))
+    return texter
 
 
 def klassa(turer, fran, till):
@@ -179,43 +239,47 @@ def klassa(turer, fran, till):
         h, a = helgdagar(y); helg |= h; afton |= a
     dagar = [fran + timedelta(i) for i in range((till - fran).days + 1)]
     vanliga = {k: {d for d in dagar if kategori(d, helg) == k and d not in helg and d not in afton} for k in KAT}
+    # Vardagar (mån–tor) före en helgdag eller nyårsafton: SL:s "dag före helgdag", trafikeras ofta som fredagar.
+    # (Dagen före julafton räknas inte, julafton har egen trafik.)
+    fore = {d for d in vanliga['MF'] if d.weekday() < 4 and (d + timedelta(1) in helg or (d.month, d.day) == (12, 30))}
     ut = []
     for j in turer:
         D = {d for d in j['datum'] if fran <= d <= till}
         if not D: continue
         kat = [k for k in KAT if vanliga[k] and len(D & vanliga[k]) >= 0.5 * len(vanliga[k])]
-        texter = []
         if not kat:
-            # Går sällan: bara vissa veckodagar eller några enstaka datum. Turer som bara går på helgdagar/aftnar hoppas över.
-            vd = Counter(d.weekday() for d in D if any(d in v for v in vanliga.values()))
-            if not vd: continue
+            # Går sällan: vissa veckodagar, en kortare period eller enstaka datum. Turer som bara går helgdagar/aftnar hoppas över.
             kc = Counter(kategori(d, helg) for d in D if any(d in v for v in vanliga.values()))
-            k = max(KAT, key=lambda x: (kc[x], -list(KAT).index(x)))   # vid lika: MF före L före S
-            kat = [k]
-            veckodagar = [w for w in range(7) if vd[w] and vd[w] >= 0.5 * sum(1 for d in vanliga[k] if d.weekday() == w)]
-            if veckodagar and set(vd) == set(veckodagar):
-                texter.append('Går endast ' + ', '.join(VDAG[w] for w in veckodagar))
-                saknas = {d for d in vanliga[k] if d.weekday() in veckodagar} - D
-            else:
-                vanl = sorted(D & vanliga[k]); texter.append('Går endast ' + fmt_int(intervall(vanl, vanliga[k]))); saknas = set()
+            if not kc: continue
+            kat = [max(KAT, key=lambda x: (kc[x], -list(KAT).index(x)))]   # vid lika: MF före L före S
+        if kat == ['MF']:
+            texter = monster_mf(D, vanliga['MF'], fore)
         else:
-            saknas = set().union(*(vanliga[k] - D for k in kat))
-        if saknas:
-            gar = sorted(D & set().union(*(vanliga[k] for k in kat)))
-            if gar and all(d < gar[0] for d in saknas): texter.append(f'Går från {ds(gar[0])}')
-            elif gar and all(d > gar[-1] for d in saknas): texter.append(f'Går till och med {ds(gar[-1])}')
-            else:
-                iv = intervall(saknas, set().union(*(vanliga[k] for k in kat)))
-                if len(iv) <= 4: texter.append('Går inte ' + fmt_int(iv))
-                else:
-                    alla_k = set().union(*(vanliga[k] for k in kat))
-                    vd = [w for w in range(7) if (n := sum(1 for d in alla_k if d.weekday() == w)) and sum(1 for d in saknas if d.weekday() == w) >= 0.8 * n]
-                    rest = {d for d in saknas if d.weekday() not in vd}
-                    if vd and len(intervall(rest, alla_k) if rest else []) <= 2:
-                        texter.append('Går inte ' + ', '.join(VDAG[w] for w in vd) + (', inte heller ' + fmt_int(intervall(rest, alla_k)) if rest else ''))
-                    else: texter.append(f'Går inte alla dagar ({len(gar)} av {len(alla_k)} dagar)')
+            texter = []
+            alla_k = set().union(*(vanliga[k] for k in kat))
+            gar = sorted(D & alla_k)
+            saknas = alla_k - D
+            if 'MF' in kat and gar:
+                # Vardagsklasser som turen nästan aldrig går (t.ex. nattturer sön–tor: inte fredagar och dag före helgdag)
+                klass = lambda d: FORE_HELG if d in fore else d.weekday()
+                per = [d for d in vanliga['MF'] if gar[0] <= d <= gar[-1]]
+                kl = Counter(klass(d) for d in per); tr = Counter(klass(d) for d in per if d in D)
+                bort = sorted((c for c in kl if tr[c] < 0.5 * kl[c]), key=lambda c: 9 if c == FORE_HELG else c)
+                if bort and len(bort) < len(kl):
+                    namn = [VDAG[c] if c != FORE_HELG else 'dag före helgdag' for c in bort]
+                    texter.append('Går inte ' + (', '.join(namn[:-1]) + ' och ' + namn[-1] if len(namn) > 1 else namn[0]))
+                    saknas = {d for d in saknas if not (d in vanliga['MF'] and klass(d) in bort)}
+            if saknas and gar:
+                fore_s = any(d < gar[0] for d in saknas); efter_s = any(d > gar[-1] for d in saknas)
+                mitt = {d for d in saknas if gar[0] <= d <= gar[-1]}
+                if fore_s and efter_s: texter.append(f'Går endast {fmt_spann(gar[0], gar[-1])}')
+                elif fore_s: texter.append(f'Går från {ds(gar[0])}')
+                elif efter_s: texter.append(f'Går till och med {ds(gar[-1])}')
+                if mitt:
+                    iv = intervall(mitt, alla_k)
+                    texter.append('Går inte ' + fmt_int(iv) if len(iv) <= 4 else f'Går inte alla dagar ({len(gar)} av {len(alla_k)})')
         extra = D - set().union(*(vanliga[k] for k in kat)) - helg - afton
-        if extra and len(extra) <= 6: texter.append('Går även ' + fmt_int([[d, d] for d in sorted(extra)]))
+        if kat != ['MF'] and extra and len(extra) <= 6: texter.append('Går även ' + fmt_int([[d, d] for d in sorted(extra)]))
         ut.append({**j, 'kat': kat, 'text': '. '.join(texter) + '.' if texter else ''})
     return ut
 

@@ -103,6 +103,9 @@ def las(feed, linjer=None):
             (datum[c['service_id']].add if c['exception_type'] == '1' else datum[c['service_id']].discard)(d)
     stopp = {s['stop_id']: {'stop_name': s['stop_name'], 'parent_station': s.get('parent_station', '')} for s in feed.rader('stops.txt')}
     operator = {a['trip_id']: a['organization_name'] for a in feed.rader('attributions.txt') if a['trip_id'] in trips and a.get('is_operator') == '1'}
+    # Beställningstrafik: texten från booking_rules.txt kopplas till anropen som kräver beställning
+    try: bokning = {b['booking_rule_id']: (b.get('message') or 'Resan måste beställas i förväg').strip() for b in feed.rader('booking_rules.txt')}
+    except KeyError: bokning = {}
     st = defaultdict(list); intern = {}
     for r in feed.rader('stop_times.txt'):
         t = trips.get(r['trip_id'])
@@ -111,7 +114,8 @@ def las(feed, linjer=None):
         skylt = r['stop_headsign'] or t['trip_headsign']
         skylt = intern.setdefault(skylt, skylt)
         st[r['trip_id']].append((int(r['stop_sequence']), omr, tid(r['arrival_time']), tid(r['departure_time']),
-                                 r['pickup_type'] != '1', r['drop_off_type'] != '1', skylt, r.get('timepoint') == '1'))
+                                 r['pickup_type'] != '1', r['drop_off_type'] != '1', skylt, r.get('timepoint') == '1',
+                                 bokning.get(r.get('pickup_booking_rule_id') or r.get('drop_off_booking_rule_id') or '', '')))
     per_linje = defaultdict(list)
     for tid_, t in trips.items(): per_linje[(t['route_id'], t['direction_id'])].append(tid_)
     return routes, trips, datum, stopp, operator, st, per_linje
@@ -280,7 +284,10 @@ def klassa(turer, fran, till):
                     texter.append('Går inte ' + fmt_int(iv) if len(iv) <= 4 else f'Går inte alla dagar ({len(gar)} av {len(alla_k)})')
         extra = D - set().union(*(vanliga[k] for k in kat)) - helg - afton
         if kat != ['MF'] and extra and len(extra) <= 6: texter.append('Går även ' + fmt_int([[d, d] for d in sorted(extra)]))
-        ut.append({**j, 'kat': kat, 'text': '. '.join(texter) + '.' if texter else ''})
+        anm = ['. '.join(texter) + '.'] if texter else []
+        bok = next((a[7] for a in j['anrop'] if len(a) > 7 and a[7]), '')
+        if bok: anm.append(bok.rstrip('.') + '.')
+        ut.append({**j, 'kat': kat, 'anm': anm})
     return ut
 
 
@@ -349,7 +356,7 @@ def skriv_xml(fil, namn, linje, route, fran, till, mode, operator, turer, ordnin
         ET.SubElement(it, 'StopPoint', Name=stopp[n[0]]['stop_name'], Gid=n[0])
     # anmärkningar
     nyckel = {}
-    for t, _ in Counter(j['text'] for j in turer if j['text']).most_common():
+    for t, _ in Counter(t for j in turer for t in j['anm']).most_common():
         nyckel[t] = chr(ord('A') + len(nyckel)) if len(nyckel) < 26 else 'Z' + str(len(nyckel))
     for kat, (gnamn, koder) in KAT.items():
         if not any(kat in j['kat'] for j in turer): continue   # ingen trafik den här dagtypen
@@ -370,7 +377,7 @@ def skriv_xml(fil, namn, linje, route, fran, till, mode, operator, turer, ordnin
                     o, s = tidstr(a[1]); ET.SubElement(c, 'Arrival', DayOffset=str(o), LatestTime=s)
                 if avg:
                     o, s = tidstr(a[2]); ET.SubElement(c, 'Departure', DayOffset=str(o), EarliestTime=s, DestinationDisplayID=dd_id.get(a[5], 'DD1'))
-            if j['text']: ET.SubElement(sj, 'Note', NoteExplanationID=f'NID{nyckel[j["text"]]}')
+            for t in j['anm']: ET.SubElement(sj, 'Note', NoteExplanationID=f'NID{nyckel[t]}')
     ne = ET.SubElement(tt, 'NoteExplanation', ID='NIDG001'); ET.SubElement(ne, 'TextNote', Text=ALLMAN)
     for t, k in nyckel.items():
         ne = ET.SubElement(tt, 'NoteExplanation', ID=f'NID{k}', NoteKey=k); ET.SubElement(ne, 'TextNote', Text=t)

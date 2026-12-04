@@ -37,7 +37,7 @@ def linjedata(L, stopp):
         hpl.append({'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0})
     skyltar = {}; ut_turer = []
     anm = {}
-    for t, _ in Counter(j['text'] for j in turer if j['text']).most_common():
+    for t, _ in Counter(t for j in turer for t in j['anm']).most_common():
         anm[t] = chr(ord('A') + len(anm)) if len(anm) < 26 else f'Z{len(anm) - 25}'
     for j in turer:
         anr = G.med_forekomst(j['anrop']); c = []
@@ -49,7 +49,7 @@ def linjedata(L, stopp):
             c.append([idx[k], ank, avg, s])
         if len(c) < 2: continue
         t = {'d': j['kat'], 'c': c}
-        if j['text']: t['a'] = anm[j['text']]
+        if j['anm']: t['a'] = sorted(anm[x] for x in j['anm'])
         ut_turer.append(t)
     return {
         'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'mot': L['dest'],

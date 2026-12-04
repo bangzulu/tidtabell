@@ -29,6 +29,14 @@ const anmText = (d, k) => esc(d.anm[k].replace(/\.$/, ''));
 
 function median(v) { const s = [...v].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 
+// Linjetyp från GTFS (route_desc): blåbuss, Närtrafiken, Ersättningsbuss, tunnelbanans röda linje …
+function linjetyp(d) {
+  const t = (d.typ || '').trim();
+  if (!t || t.toLowerCase() === d.trafikslag.toLowerCase()) return '';
+  const m = t.match(/^tunnelbanans (\S+) linje$/i);
+  if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} linjen`;
+  return t[0].toUpperCase() + t.slice(1);
+}
 function huvud(d, h1, band, farg) {
   return `<div class="sheet" style="--mode:${farg}"><header><div class="top"><h1 tabindex="-1">${h1}</h1></div><p class="mode">${band}</p></header>`;
 }
@@ -58,7 +66,7 @@ function linjetabell(d, lankHpl) {
   const turRubrik = (t) => {
     const f = t.c[0], l = t.c[t.c.length - 1];
     return `Avgång ${hhmm(tidVid(f))} från ${esc(namn(f[0]))}, ankomst till ${esc(namn(l[0]))} ${hhmm(l[1] != null ? l[1] : tidVid(l))}`
-      + (t.a ? `. Anmärkning ${t.a}: ${anmText(d, t.a)}` : '');
+      + (t.a || []).map((k) => `. Anmärkning ${k}: ${anmText(d, k)}`).join('');
   };
   const anvAnm = new Set();
   const sektioner = [];
@@ -80,8 +88,8 @@ function linjetabell(d, lankHpl) {
         return `<tr><th scope="row">${etikett[ri]}</th>${celler}</tr>`;
       });
       if (js.some((t) => t.a)) {
-        js.forEach((t) => t.a && anvAnm.add(t.a));
-        trs.unshift(`<tr class="anm"><th scope="row">Anmärkning</th>${js.map((t) => (t.a ? `<td>${t.a}</td>` : `<td>${SR('Ingen')}</td>`)).join('')}</tr>`);
+        js.forEach((t) => (t.a || []).forEach((k) => anvAnm.add(k)));
+        trs.unshift(`<tr class="anm"><th scope="row">Anmärkning</th>${js.map((t) => (t.a ? `<td>${t.a.join('')}</td>` : `<td>${SR('Ingen')}</td>`)).join('')}</tr>`);
       }
       const cid = `dag${di + 1}-b${bi}`;
       const cap = `${mode} linje ${esc(d.linje)} ${esc(rubrik)}. ${dn}: turer som startar ${hhmm(tidVid(js[0].c[0]))} till och med ${hhmm(tidVid(js[js.length - 1].c[0]))}.${nblock > 1 ? ` Del ${bi} av ${nblock}.` : ''}`;
@@ -109,7 +117,7 @@ function linjetabell(d, lankHpl) {
     + d.hpl.map((h, i) => (h.avg ? `<li><a href="${lankHpl(i)}">${esc(h.namn)}</a></li>` : '')).join('') + '</ol></details>';
   return {
     titel: `Tidtabell för ${mode.toLowerCase()} linje ${d.linje}: ${rubrik}`,
-    html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode, farg)
+    html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode + (linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''), farg)
       + `<main><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning</h2><ol class="linjediagram">${li}</ol></section>`
       + `<div class="info">${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div>${hplLankar}<div id="tider">${sektioner.join('')}</div></main>` + fot(d),
   };
@@ -145,7 +153,7 @@ function hallplatstabell(d, i) {
     const k = String.fromCharCode(nasta); anm[k] = `Går till ${sk}.`; skyltAnm[sk] = k;
   });
   const da = { ...d, anm };
-  avg.forEach((a) => { a.k = [a.a, skyltAnm[a.skylt]].filter(Boolean).sort(); });
+  avg.forEach((a) => { a.k = [...(a.a || []), skyltAnm[a.skylt]].filter(Boolean).sort(); });
   const anvAnm = new Set(avg.flatMap((a) => a.k));
   const grupper = DAGTYP.map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t)]).filter(([, v]) => v.length);
   if (!grupper.length) return { titel: hpl, html: `<p class="status">Inga avgångar från ${esc(hpl)} med linje ${esc(d.linje)}.</p>` };
@@ -185,7 +193,7 @@ function hallplatstabell(d, i) {
   return {
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
     html: huvud(d, `<span class="linjer" aria-hidden="true"><span class="nr">${esc(d.linje)}</span></span><span>&nbsp;${SR('Hållplats ')}${esc(hpl)}</span>`,
-      `${mode} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg)
+      `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg)
       + `<main>${restidHtml}<div class="info"><section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };

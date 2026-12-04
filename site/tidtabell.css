@@ -124,3 +124,10 @@ td{padding:1px 5px}
 .app-fot{max-width:1200px;margin:0 auto;padding:16px 24px 40px;font-size:.8125rem;color:#4c5157}
 @media print{.app-head,.valj,.status,.hpl-lankar,.app-fot,.skip{display:none!important}}
 h1[tabindex="-1"]:focus{outline:none}
+
+/* Linjediagram som inte får plats skrollas i sidled */
+.diagram-scroll{overflow-x:auto;overflow-y:hidden}
+.diagram-scroll .linjediagram{overflow:visible;width:max-content;min-width:100%;padding-right:160px}
+.diagram-scroll:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+@media (max-width:760px){.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;padding-right:24px}}
+@media print{.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;flex-wrap:wrap;row-gap:110px}}

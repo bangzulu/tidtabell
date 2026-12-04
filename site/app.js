@@ -118,7 +118,7 @@ function linjetabell(d, lankHpl) {
   return {
     titel: `Tidtabell för ${mode.toLowerCase()} linje ${d.linje}: ${rubrik}`,
     html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode + (linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''), farg)
-      + `<main><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning</h2><ol class="linjediagram">${li}</ol></section>`
+      + `<main><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning</h2><div class="diagram-scroll" role="region" aria-labelledby="strackning"><ol class="linjediagram">${li}</ol></div></section>`
       + `<div class="info">${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div>${hplLankar}<div id="tider">${sektioner.join('')}</div></main>` + fot(d),
   };
 }
@@ -185,7 +185,7 @@ function hallplatstabell(d, i) {
       return `<li${n === foljande.length - 1 ? ' class="slut"' : ''}><span class="namn">${esc(d.hpl[k].namn)}</span><span class="min" aria-hidden="true">${med}</span>${SR(', ' + minuter(a, b))}</li>`;
     }));
     restidHtml = `<section class="restid-sek" aria-labelledby="restid"><h2 id="restid">Restid från ${esc(hpl)}<span class="enhet" aria-hidden="true">, minuter (median)</span></h2>`
-      + `<ol class="linjediagram restid">${pkt.join('')}</ol></section>`;
+      + `<div class="diagram-scroll" role="region" aria-labelledby="restid"><ol class="linjediagram restid">${pkt.join('')}</ol></div></section>`;
   }
   const legend = `<li><span class="lbadge" aria-hidden="true">${esc(d.linje)}</span><span class="sr-only">Linje ${esc(d.linje)}: </span>mot ${esc(mot)}</li>`;
   const forkl = '<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2><p>Tiderna avser tidigast möjliga avgångstid.</p>'
@@ -200,6 +200,13 @@ function hallplatstabell(d, i) {
 }
 
 /* ---------------- Gränssnitt ---------------- */
+// Linjediagram som är bredare än fönstret går att skrolla i sidled; då får de tabbstopp så att tangentbordet når dem.
+function skrollbara() {
+  document.querySelectorAll('.diagram-scroll').forEach((el) => {
+    if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('tabindex', '0'); else el.removeAttribute('tabindex');
+  });
+}
+window.addEventListener('resize', () => { clearTimeout(skrollbara.t); skrollbara.t = setTimeout(skrollbara, 200); });
 let index = null;
 const lasHash = () => Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
 const hashFor = (linje, r, hplId) => '#' + new URLSearchParams(Object.assign({ linje, riktning: r }, hplId ? { hallplats: hplId } : {})).toString();
@@ -241,6 +248,7 @@ async function visa() {
     ut.innerHTML = res.html;
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);
+    skrollbara();
     const h1 = ut.querySelector('h1'); if (h1) h1.focus();
   } catch (e) {
     status(`Kunde inte hämta tidtabellen (${e.message}).`);

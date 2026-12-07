@@ -217,7 +217,7 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
     html: huvud(d, `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
       `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
       `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`)
-      + `<main>${restidHtml}<div class="info"><section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
+      + `<main>${restidHtml}<div class="info">${d.hpl[i].plats ? `<section aria-labelledby="platsen"><h2 id="platsen">Platsen</h2><p><a href="#plats=${esc(d.hpl[i].plats)}">Alla linjer och avgångar från ${esc(hpl)}</a></p></section>` : ''}<section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };
 }
@@ -267,6 +267,8 @@ async function fyllHpl(p, r, valdId) {
 
 async function visa() {
   const h = lasHash(), ut = $('resultat');
+  if (h.plats) return visaPlats(h.plats);
+  if (!location.hash) { ut.innerHTML = ''; document.title = 'Tidtabeller – SL (prototyp)'; return; }
   if (!h.linje || !index) return;   // t.ex. #resultat från hopplänken: behåll det som visas
   const p = linjePost(h.linje);
   if (!p) { status(`Hittar ingen linje ${h.linje}.`); return; }
@@ -295,7 +297,7 @@ async function visa() {
 }
 
 async function start() {
-  try { index = await hamta('data/linjer.json'); } catch (e) { status('Kunde inte hämta linjelistan.'); return; }
+  try { index = await hamta('data/linjer.json'); } catch (e) { status('Kunde inte hämta linjelistan.'); startaSok(); window.addEventListener('hashchange', visa); visa(); return; }
   const grupper = {};
   index.linjer.forEach((l) => { (grupper[l.trafikslag] = grupper[l.trafikslag] || []).push(l); });
   $('linje').innerHTML = '<option value="">Välj linje</option>' + Object.entries(grupper).map(([m, ls]) => `<optgroup label="${esc(m)}">`
@@ -312,6 +314,7 @@ async function start() {
     if (ny === location.hash) visa(); else location.hash = ny;
   });
   window.addEventListener('hashchange', visa);
+  startaSok();
   visa();
 }
 document.addEventListener('DOMContentLoaded', start);

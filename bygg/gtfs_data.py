@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import gtfs_till_toi as G
+import platser as P
 
 def radnyckel(s):
     m = re.match(r'(\d*)(.*)', s); return (int(m.group(1)) if m.group(1) else 10**6, m.group(2))
@@ -46,7 +47,7 @@ def byten_nara(omr, stopp, punkter, egen, radie=200):
     return sorted(ut, key='TJL'.index)
 
 
-def linjedata(L, stopp, punkter=()):
+def linjedata(L, stopp, punkter=(), plats=None):
     turer, ordning = L['turer'], L['ordning']
     andel = G.radandelar(turer, ordning)
     alla_rader = all(andel[n] > 0 for n in ordning)
@@ -63,6 +64,7 @@ def linjedata(L, stopp, punkter=()):
         h = {'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0}
         b = byten_nara(n[0], stopp, punkter, L['mode']) if punkter else []
         if b: h['byte'] = b
+        if plats and plats.pid(n[0]): h['plats'] = plats.pid(n[0])
         hpl.append(h)
     skyltar = {}; ut_turer = []
     anm = {}
@@ -90,6 +92,7 @@ def linjedata(L, stopp, punkter=()):
 
 def main():
     kalla, ut = Path(sys.argv[1]), Path(sys.argv[2])
+    typeahead = sys.argv[3] if len(sys.argv) > 3 else None   # lokal klon av bangzulu/typeahead, annars hämtas från GitHub
     (ut / 'linjer').mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     feed = G.Feed(kalla)
@@ -98,6 +101,7 @@ def main():
     print(f'inläst på {time.time() - t0:.0f} s')
     idag = date.today(); index = {}; antal = Counter()
     punkter = bytespunkter(routes, trips, st, stopp)
+    plats = P.Platser(typeahead); linjeposter = []
     for (route_id, riktning), trip_ids in per_linje.items():
         r = routes[route_id]
         try:
@@ -119,9 +123,9 @@ def main():
         if forval: filer[0], filer[forval] = filer[forval], filer[0]
         lista = [{'fran': L['fran'].isoformat(), 'till': L['till'].isoformat(), 'fil': f} for L, f in zip(perioder, filer)]
         for L, f in zip(perioder, filer):
-            d = linjedata(L, stopp, punkter); d['perioder'] = lista
+            d = linjedata(L, stopp, punkter, plats); d['perioder'] = lista
             (ut / 'linjer' / f).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-            if f == f'{bas}.json': huvud = d
+            if f == f'{bas}.json': huvud = d; linjeposter.append((route_id, riktning, f, d))
         L = perioder[forval]
         post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'riktningar': []})
         post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': huvud['hpl'][0]['namn'], 'fil': f'{bas}.json',
@@ -130,6 +134,19 @@ def main():
     linjer = sorted(index.values(), key=lambda p: (ORDNING.index(p['trafikslag']) if p['trafikslag'] in ORDNING else 99,
                                                   radnyckel(p['linje'])))
     for p in linjer: p['riktningar'].sort(key=lambda x: x['r'])
+    # Sökindex för linjer: nummer, trafikslag och alias (route_long_name/route_desc i GTFS: "Saltsjöbanan", "Röda linjen" …)
+    linjeindex = []
+    for route_id, p in index.items():
+        r = routes[route_id]
+        alias = []
+        for a in (r.get('route_long_name'), r.get('route_desc')):
+            a = (a or '').strip()
+            m = re.match(r'tunnelbanans (\S+) linje', a, re.I)
+            if m: a = f'{m.group(1).capitalize()} linjen'
+            if a and a.lower() != p['trafikslag'].lower() and a.lower() not in [x.lower() for x in alias]: alias.append(a)
+        linjeindex.append([p['linje'], p['trafikslag'], alias, p['riktningar'][0]['r']])
+    n = P.bygg(plats, ut, linjeposter, feed, trips, routes, stopp, linjeindex)
+    print(f'{n} platser med linjer')
     (ut / 'linjer.json').write_text(json.dumps({'version': version, 'skapad': time.strftime('%Y-%m-%d %H:%M'), 'linjer': linjer},
                                                ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     storlek = sum(f.stat().st_size for f in (ut / 'linjer').glob('*.json'))

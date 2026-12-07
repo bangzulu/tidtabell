@@ -9,6 +9,8 @@ Trafiklab GTFS (sl.zip, ~60 MB)
    │  varje natt, GitHub Actions (.github/workflows/bygg.yml)
    ▼
 bygg/gtfs_data.py  →  site/data/linjer.json            (lista över linjer och riktningar)
+                   →  site/data/sok.json               (sökindex: platser + linjer med alias)
+                   →  site/data/platser/<id>.json      (platssidan: linjer, hållplatslägen, närliggande platser)
                       site/data/linjer/<linje>_<r>.json (en fil per linje och riktning, 5–150 kB)
    │  GitHub Pages
    ▼
@@ -38,3 +40,10 @@ Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln lig
 - Fritextanmärkningar från trafikplaneringen finns inte i GTFS.
 - Hållplatstabellen visar en linje i taget och slår ihop hållplatslägen till hållplats.
 - Kräver JavaScript. I produktion bör en förrenderad version finnas som grund.
+
+## Platssidan och sök
+
+- Platser och alias kommer från [bangzulu/typeahead](https://github.com/bangzulu/typeahead) (`data/places.json`, `data/sl_sites.json`), som `bygg/platser.py` hämtar från GitHub vid bygget. Ange en lokal klon som tredje argument: `python3 bygg/gtfs_data.py sl.zip site/data ../typeahead/data`.
+- Sökmotorn är typeahead-repots `web/search.js`, kopierad till `site/sok.js` (aliaslistan till `site/sok-alias.json`). Linjer matchas på nummer och på alias från GTFS (`route_long_name`/`route_desc`: Saltsjöbanan, Röda linjen, blåbuss …).
+- Realtidsavgångar (SL Transport-API) och störningar (SL Deviations-API) hämtas i webbläsaren med platsens SL-site-id.
+- Kartan är Leaflet med OpenStreetMap-kartbilder. Service hämtas ur OpenStreetMap via Overpass, eftersom SL inte publicerar serviceutbud som öppen data.

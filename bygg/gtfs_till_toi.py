@@ -102,7 +102,8 @@ def las(feed, linjer=None):
             d = datetime.strptime(c['date'], '%Y%m%d').date()
             (datum[c['service_id']].add if c['exception_type'] == '1' else datum[c['service_id']].discard)(d)
     stopp = {s['stop_id']: {'stop_name': s['stop_name'], 'parent_station': s.get('parent_station', ''),
-             'lat': float(s.get('stop_lat') or 0), 'lon': float(s.get('stop_lon') or 0)} for s in feed.rader('stops.txt')}
+             'lat': float(s.get('stop_lat') or 0), 'lon': float(s.get('stop_lon') or 0),
+             'platform_code': s.get('platform_code', '')} for s in feed.rader('stops.txt')}
     operator = {a['trip_id']: a['organization_name'] for a in feed.rader('attributions.txt') if a['trip_id'] in trips and a.get('is_operator') == '1'}
     # Beställningstrafik: texten från booking_rules.txt kopplas till anropen som kräver beställning
     try: bokning = {b['booking_rule_id']: (b.get('message') or 'Resan måste beställas i förväg').strip() for b in feed.rader('booking_rules.txt')}

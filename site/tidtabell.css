@@ -201,3 +201,66 @@ h1 .nr{min-width:0}
 }
 /* Linjen fyller bredden: avståndet mellan hållplatser växer upp till 56 px, långa linjer skrollar i sidled */
 @media screen and (min-width:761px){.overdel:not(.kort) .linjediagram:not(.restid) li{flex:1 0 24px;max-width:56px}}
+/* Sök (kombinationsruta) */
+.sok{max-width:1200px;margin:0 auto;padding:16px 24px 4px}
+.sok label{display:block;font-weight:700;margin-bottom:4px}
+.combo{position:relative;max-width:560px}
+.sok input{font:inherit;width:100%;box-sizing:border-box;padding:10px 12px;min-height:48px;border:2px solid #5c6166;border-radius:4px}
+.sok input:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.hjalp{font-size:.875rem;color:#4c5157;margin:4px 0 0}
+#sok-lista{position:absolute;z-index:1000;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:#fff;border:2px solid #5c6166;border-radius:4px;max-height:70vh;overflow:auto;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+#sok-lista li{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;cursor:pointer}
+#sok-lista li[aria-selected=true]{background:#e3edf3;outline:2px solid #006699;outline-offset:-2px}
+#sok-lista li:hover{background:#f1f2f3}
+#sok-lista .pnamn{font-weight:700}
+#sok-lista .alias{font-weight:400;color:#4c5157}
+#sok-lista .hint{font-size:.8125rem;color:#4c5157;margin-left:auto;text-align:right}
+#sok-lista .lbadge{margin-right:0;font-size:.9375rem;padding:2px 6px}
+.valj-lista{max-width:1200px;margin:8px auto 0;padding:0 24px}
+.valj-lista summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;width:max-content}
+.valj-lista summary:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.valj-lista .valj{padding-left:0;padding-right:0}
+/* Platssidan */
+.plats-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px 40px;padding:16px 24px}
+.plats-main section{min-width:0}
+.plats-main h2{font-size:1.125rem;margin:8px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.plats-main h3{font-size:1rem;margin:12px 0 6px}
+.plats-main .lagen{grid-column:1/-1}
+.lagen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px 32px;align-items:start}
+.karta{height:360px;border:1px solid var(--rule)}
+.karta:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.lage-ikon span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#12151a;color:#fff;font-weight:700;font-size:.75rem;border:2px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.plats table{font-size:.9375rem;border-collapse:collapse;width:100%}
+.plats caption{text-align:left;font-weight:700;padding:6px 0}
+.plats thead th{text-align:left;font-size:.8125rem;border-bottom:1px solid var(--ink);padding:4px 8px 4px 0}
+.plats tbody th,.plats tbody td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top;font-weight:400;min-width:0}
+.avgtabell td.tid{white-space:nowrap;font-weight:700;text-align:right}
+.avgtabell thead th:last-child{text-align:right}
+.avgtabell .lbadge{font-size:.875rem;padding:1px 6px}
+.avvik{display:block;font-size:.8125rem;color:#4c5157}
+.uppd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:.875rem;color:#4c5157;margin:0 0 4px}
+.knapp{font:inherit;font-weight:700;padding:8px 14px;min-height:44px;border:2px solid #12151a;border-radius:4px;background:#fff;color:#12151a;cursor:pointer}
+.knapp:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.plats thead th{line-height:1.3;height:auto}
+.plats-main .platslinjer{grid-column:1/-1}
+.lgrupper{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px}
+.lgrupp{display:contents}
+.lgrupp h3{grid-column:1/-1}
+.linjelista{display:contents}
+.linjelista>li{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);margin:0}
+.linjelista .lbadge{font-size:1rem;padding:4px 6px;margin:0;align-self:start;min-height:24px}
+.typ{display:block;font-size:.8125rem;color:#4c5157}
+.naralista .typ{display:inline}
+.linjelista .rikt a{display:inline-block;padding:2px 0;min-height:24px}
+.storlista li{border-left:4px solid #b35900;padding:2px 0 2px 12px;margin-bottom:14px}
+.storlista h3{margin:0 0 4px}
+.storlista p{margin:0 0 4px}
+.berorda,.giltig{font-size:.875rem;color:#4c5157}
+.servicelista{display:flex;flex-wrap:wrap;gap:8px}
+.servicelista li{border:1px solid var(--rule);border-radius:4px;padding:6px 10px;margin:0}
+.antal{color:#4c5157}
+@media print{.sok,.valj-lista,.karta,.uppd{display:none!important}}
+@media (forced-colors:active){#sok-lista li[aria-selected=true]{outline:3px solid Highlight}.lage-ikon span{forced-color-adjust:none;border:2px solid CanvasText;background:Canvas;color:CanvasText}}
+.plats .block{padding:0;margin:0 0 12px;overflow-x:auto}
+.plats .block+.block{border-top:0}
+@media (max-width:480px){.plats-main{padding:12px 16px}.plats table{font-size:.875rem}.plats tbody th,.plats tbody td{padding-right:6px}}

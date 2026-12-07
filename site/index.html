@@ -6,14 +6,27 @@
 <title>Tidtabeller – SL (prototyp)</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="tidtabell.css">
+<script src="sok.js" defer></script>
 <script src="app.js" defer></script>
+<script src="plats.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#resultat">Hoppa till tidtabellen</a>
+<a class="skip" href="#resultat">Hoppa till innehållet</a>
 <header class="app-head">
   <p class="titel"><b>Tidtabeller</b> · prototyp</p>
-  <p>Välj en linje för att se linjetidtabellen, eller en hållplats för att se avgångarna därifrån. Byggt från SL:s öppna data (GTFS).</p>
+  <p>Sök en plats eller en linje. Byggt från SL:s öppna data.</p>
 </header>
+<form id="sok-form" class="sok" role="search" aria-label="Sök plats eller linje">
+  <label for="sok">Sök plats eller linje</label>
+  <div class="combo">
+    <input id="sok" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-lista" aria-describedby="sok-hjalp" autocomplete="off" spellcheck="false">
+    <ul id="sok-lista" role="listbox" aria-label="Förslag" hidden></ul>
+  </div>
+  <p id="sok-hjalp" class="hjalp">Till exempel Odenplan, 74 eller Röda linjen.</p>
+  <p id="sok-antal" class="sr-only" role="status" aria-live="polite"></p>
+</form>
+<details class="valj-lista">
+<summary>Välj linje i en lista</summary>
 <form id="valj" class="valj" aria-label="Välj tidtabell">
   <div class="falt">
     <label for="linje">Linje</label>
@@ -29,6 +42,7 @@
   </div>
   <button type="submit">Visa tidtabell</button>
 </form>
+</details>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <div id="resultat" tabindex="-1"></div>
 <footer class="app-fot"><p id="version">Tidtabellerna räknas fram i webbläsaren från förberedd data per linje.</p></footer>

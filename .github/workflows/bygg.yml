@@ -65,9 +65,9 @@ jobs:
       - name: Hämta service från OpenStreetMap
         if: steps.svcache.outputs.cache-hit != 'true'
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
-          if curl -fsSL --connect-timeout 20 --max-time 300 -o sweden.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf; then
+          if curl -fsSL --connect-timeout 30 --max-time 1200 --retry 2 --retry-connrefused -o sweden.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf; then
             sudo apt-get install -y -q osmium-tool > /dev/null
             osmium extract -b 16.9,58.6,19.8,60.4 sweden.pbf -o lan.pbf --overwrite
             osmium tags-filter lan.pbf nwr/highway=elevator,steps nwr/amenity=toilets,waiting_room,bicycle_parking,parking,atm \

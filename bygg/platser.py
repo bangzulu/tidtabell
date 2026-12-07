@@ -5,7 +5,7 @@ nära varandra och heter likadant är redan sammanslagna till en plats, med komm
 SL:s site-id (för realtidsavgångar och störningar i SL:s öppna API:er) tas från data/sl_sites.json:
 siten med samma namn närmast platsen.
 """
-import json, math, re, unicodedata, urllib.request
+import json, math, os, re, unicodedata, urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -90,6 +90,23 @@ def bygg(platser, ut, linjeposter, feed, trips, routes, stopp, linjeindex):
                 q = kand[0]
                 ut_.append({'id': q['id'], 'namn': q['name'], 'meter': int(l[1]), 'trafikslag': [SV[m] for m in q.get('modes') or [] if m in SV]})
         return ut_
+    # Service ur OpenStreetMap (bygg/service.py), räknad inom en radie som täcker platsens lägen
+    sv_fil = Path(os.environ.get('SERVICE', 'service.json'))
+    sv = json.loads(sv_fil.read_text(encoding='utf-8')) if sv_fil.exists() else None
+    rutor = defaultdict(list)
+    if sv:
+        for k, la, lo in sv['punkter']: rutor[(int(la * 100), int(lo * 50))].append((k, la, lo))
+    print('  service:', f"{len(sv['punkter'])} punkter från {sv['hamtad']}" if sv else 'saknas (service.json)')
+    def service(p, lagen_):
+        if not sv: return None
+        r = min(400, max(120, max([1000 * km(p['lat'], p['lon'], l['lat'], l['lon']) + 80 for l in lagen_] or [0])))
+        antal = defaultdict(int)
+        ci, cj = int(p['lat'] * 100), int(p['lon'] * 50)
+        for i in (ci - 1, ci, ci + 1):
+            for j in (cj - 1, cj, cj + 1):
+                for k, la, lo in rutor.get((i, j), ()):
+                    if km(p['lat'], p['lon'], la, lo) * 1000 <= r: antal[k] += 1
+        return {'r': round(r / 10) * 10, 'hamtad': sv['hamtad'], 'lista': [[sv['kategorier'][k], antal[k]] for k in sorted(antal)]}
     (ut / 'platser').mkdir(parents=True, exist_ok=True)
     sok_platser, sok_id = [], []
     ordning = {m: i for i, m in enumerate(['Tunnelbana', 'Pendeltåg', 'Lokalbana', 'Spårvagn', 'Buss', 'Pendelbåt'])}
@@ -100,6 +117,7 @@ def bygg(platser, ut, linjeposter, feed, trips, routes, stopp, linjeindex):
                 'trafikslag': sorted({x['trafikslag'] for x in linjer}, key=lambda m: ordning.get(m, 9)),
                 'alias': p.get('aliases') or [], 'site': p.get('site'), 'linjer': linjer, 'nara': nara(p),
                 'lagen': sorted(lagen.get(p['id'], []), key=lambda x: (x['lage'] == '', x['lage'], x['namn']))}
+        data['service'] = service(p, data['lagen'])
         (ut / 'platser' / f"{p['id']}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         bits = sum(MODE_BITS.get(m, 0) for m in p.get('modes') or [])
         # Samma radformat som typeahead-repots web/places.json, så att dess sökmotor (search.js) kan användas som den är

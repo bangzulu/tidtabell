@@ -46,4 +46,4 @@ Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln lig
 - Platser och alias kommer från [bangzulu/typeahead](https://github.com/bangzulu/typeahead) (`data/places.json`, `data/sl_sites.json`), som `bygg/platser.py` hämtar från GitHub vid bygget. Ange en lokal klon som tredje argument: `python3 bygg/gtfs_data.py sl.zip site/data ../typeahead/data`.
 - Sökmotorn är typeahead-repots `web/search.js`, kopierad till `site/sok.js` (aliaslistan till `site/sok-alias.json`). Linjer matchas på nummer och på alias från GTFS (`route_long_name`/`route_desc`: Saltsjöbanan, Röda linjen, blåbuss …).
 - Realtidsavgångar (SL Transport-API) och störningar (SL Deviations-API) hämtas i webbläsaren med platsens SL-site-id.
-- Kartan är Leaflet med OpenStreetMap-kartbilder. Service hämtas ur OpenStreetMap via Overpass, eftersom SL inte publicerar serviceutbud som öppen data.
+- Kartan är Leaflet med OpenStreetMap-kartbilder. Service hämtas ur OpenStreetMap (Overpass) en gång i veckan i bygget (`bygg/service.py`), eftersom SL inte publicerar serviceutbud som öppen data. Lokalt: `python3 bygg/service.py service.json` före `gtfs_data.py`.

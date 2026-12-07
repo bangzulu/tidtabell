@@ -4,7 +4,6 @@
 
 const SL_TRANSPORT = 'https://transport.integration.sl.se/v1';
 const SL_STORNING = 'https://deviations.integration.sl.se/v1/messages';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
 const MODE_SV = { metro: 'Tunnelbana', train: 'Pendeltåg', tram: 'Spårväg', ferry: 'Båt', bus: 'Buss' };
 const API_MODE = { METRO: 'Tunnelbana', TRAIN: 'Pendeltåg', TRAM: 'Spårvagn', BUS: 'Buss', SHIP: 'Båt', FERRY: 'Pendelbåt', TAXI: 'Taxi' };
@@ -121,7 +120,7 @@ async function visaPlats(id) {
     + `<section class="storningar" aria-labelledby="st-rubrik"><h2 id="st-rubrik">Störningar och ändringar</h2><div id="st-innehall"><p>Hämtar störningar …</p></div></section>`
     + linjerHtml(p)
     + lagenHtml(p)
-    + `<section class="service" aria-labelledby="sv-rubrik"><h2 id="sv-rubrik">Service på platsen</h2><div id="sv-innehall"><p>Hämtar service …</p></div></section>`
+    + `<section class="service" aria-labelledby="sv-rubrik"><h2 id="sv-rubrik">Service på platsen</h2><div id="sv-innehall">${serviceHtml(p)}</div></section>`
     + '</main></div>';
   ut.innerHTML = html;
   document.title = `${p.namn} – avgångar och linjer (prototyp)`;
@@ -130,7 +129,6 @@ async function visaPlats(id) {
   hamtaAvgangar(p);
   hamtaStorningar(p);
   ritaKarta(p);
-  hamtaService(p);
 }
 
 function linjerHtml(p) {
@@ -142,11 +140,11 @@ function linjerHtml(p) {
       const t = (l.typ || '').replace(/^tunnelbanans (\S+) linje$/i, (_, f) => f[0].toUpperCase() + f.slice(1) + ' linjen');
       const typ = t && t.toLowerCase() !== mode.toLowerCase() ? `<span class="typ">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : '';
       return `<li style="${stil(l.linje, mode, l.typ)}"><a class="lbadge" href="${hashFor(l.linje, l.r)}">${SR(`Linjetidtabell för ${mode.toLowerCase()} linje `)}${esc(l.linje)}</a>`
-        + `<div>${typ}<ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}">${SR(`Avgångar med linje ${esc(x.linje)} `)}mot ${esc(x.mot)}</a></li>`).join('') + '</ul></div></li>';
+        + `<div>${typ}<ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}"><span class="pil" aria-hidden="true">→</span>${SR(`Avgångar med linje ${esc(x.linje)} mot `)}${esc(x.mot)}</a></li>`).join('') + '</ul></div></li>';
     }).join('') + '</ul></div>').join('');
   const nara = (p.nara || []).map((n) => `<li><a href="#plats=${esc(n.id)}">${esc(n.namn)}</a> <span class="typ">${esc(lista(n.trafikslag))}, ${n.meter} m</span></li>`).join('');
   return `<section class="platslinjer" aria-labelledby="li-rubrik"><h2 id="li-rubrik">Linjer från ${esc(p.namn)}</h2>`
-    + `<p class="hjalp">Linjenumret öppnar linjetidtabellen, riktningen öppnar avgångarna härifrån.</p><div class="lgrupper">${delar}</div>`
+    + `<p class="hjalp">Linjenumret öppnar linjetidtabellen. Riktningen öppnar avgångarna härifrån.</p><div class="lgrupper">${delar}</div>`
     + (nara ? `<h3>I närheten</h3><ul class="plain naralista">${nara}</ul>` : '') + '</section>';
 }
 
@@ -168,7 +166,7 @@ async function hamtaJson(url, opt) {
   return r.json();
 }
 
-/* Realtidsavgångar (SL Transport-API). Uppdateras med knappen; inget uppdateras av sig självt. */
+/* Realtidsavgångar (SL Transport-API). Hämtas om varje minut medan sidan visas, utan uppläsning. */
 async function hamtaAvgangar(p) {
   const box = $('avg-innehall');
   if (!p.site) { box.innerHTML = '<p>Realtidsavgångar finns inte för den här platsen.</p>'; return; }
@@ -178,7 +176,7 @@ async function hamtaAvgangar(p) {
   if (!box.isConnected) return;
   const avg = (d.departures || []).filter((x) => x.line);
   const nu = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-  const knapp = `<p class="uppd"><span>Uppdaterad ${nu}.</span> <button type="button" class="knapp" id="avg-uppd">Uppdatera avgångarna</button></p>`;
+  const knapp = `<p class="uppd">Uppdaterad ${nu}. Uppdateras varje minut.</p>`;
   if (!avg.length) { box.innerHTML = knapp + '<p>Inga avgångar den närmaste timmen.</p>'; }
   else {
     const grupper = {};
@@ -199,7 +197,11 @@ async function hamtaAvgangar(p) {
         + `<tbody>${rader}</tbody></table></div>`;
     }).join('');
   }
-  $('avg-uppd').addEventListener('click', () => { box.setAttribute('aria-busy', 'true'); hamtaAvgangar(p).then(() => { box.removeAttribute('aria-busy'); status('Avgångarna är uppdaterade.'); $('avg-uppd') && $('avg-uppd').focus(); }); });
+  clearTimeout(platsTimer);
+  platsTimer = setTimeout(function igen() {
+    if (!box.isConnected) return;
+    if (document.visibilityState === 'visible') hamtaAvgangar(p); else platsTimer = setTimeout(igen, 60000);
+  }, 60000);
 }
 
 /* Störningar (SL Deviations-API) för platsens site */
@@ -251,30 +253,12 @@ async function ritaKarta(p) {
   karta.attributionControl.setPrefix(false);
 }
 
-/* Service: SL publicerar inte serviceutbud som öppen data, så det hämtas ur OpenStreetMap (Overpass) runt platsen. */
-const SERVICE = [
-  ['Hiss', 'nwr[highway=elevator]'],
-  ['Rulltrappa', 'way[highway=steps][conveying]'],
-  ['Toalett', 'nwr[amenity=toilets]'],
-  ['Biljettautomat', 'nwr[vending=public_transport_tickets]'],
-  ['Biljettförsäljning', 'nwr[shop=ticket]'],
-  ['Väntsal', 'nwr[amenity=waiting_room]'],
-  ['Hjärtstartare', 'nwr[emergency=defibrillator]'],
-  ['Cykelparkering', 'nwr[amenity=bicycle_parking]'],
-  ['Pendelparkering', 'nwr[amenity=parking][park_ride][park_ride!=no]'],
-  ['Uttagsautomat', 'nwr[amenity=atm]'],
-];
-async function hamtaService(p) {
-  const box = $('sv-innehall');
-  const r = Math.min(400, Math.max(120, ...p.lagen.map((l) => 1000 * haversineKm(p.lat, p.lon, l.lat, l.lon) + 80)));
-  const fraga = `[out:json][timeout:20];(${SERVICE.map(([, f], i) => `${f.replace(/^(nwr|way)/, `$1(around:${Math.round(r)},${p.lat},${p.lon})`)};`).join('')});out tags;`;
-  let d;
-  try { d = await hamtaJson(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(fraga), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); }
-  catch (e) { if (box.isConnected) box.innerHTML = '<p>Kunde inte hämta uppgifter om service just nu.</p>'; return; }
-  if (!box.isConnected) return;
-  const passar = (t, f) => [...f.matchAll(/\[([^\]=!]+)(!?=)?([^\]]*)\]/g)].every(([, k, op, v]) => (op === '=' ? t[k] === v : op === '!=' ? t[k] !== v : k in t));
-  const antal = SERVICE.map(([namn, f]) => [namn, (d.elements || []).filter((e) => passar(e.tags || {}, f)).length]).filter(([, n]) => n);
-  box.innerHTML = (antal.length ? `<ul class="plain servicelista">${antal.map(([n, k]) => `<li>${esc(n)}${k > 1 ? ` <span class="antal">(${k})</span>` : ''}</li>`).join('')}</ul>`
+/* Service: SL publicerar inte serviceutbud som öppen data. Bygget hämtar det ur OpenStreetMap (bygg/service.py). */
+function serviceHtml(p) {
+  const sv = p.service;
+  if (!sv) return '<p>Uppgifter om service saknas just nu.</p>';
+  const lista = sv.lista.filter(([, n]) => n);
+  return (lista.length ? `<ul class="plain servicelista">${lista.map(([n, k]) => `<li>${esc(n)}${k > 1 ? ` <span class="antal">(${k})</span>` : ''}</li>`).join('')}</ul>`
     : '<p>Ingen service registrerad i närheten.</p>')
-    + `<p class="hjalp">Inom cirka ${Math.round(r / 10) * 10} meter. Uppgifterna kommer från OpenStreetMap och kan vara ofullständiga – SL publicerar inte serviceutbudet som öppen data.</p>`;
+    + `<p class="hjalp">Inom cirka ${sv.r} meter. Uppgifterna kommer från OpenStreetMap (hämtade ${esc(sv.hamtad)}) och kan vara ofullständiga – SL publicerar inte serviceutbudet som öppen data.</p>`;
 }

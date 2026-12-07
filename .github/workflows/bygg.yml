@@ -48,6 +48,24 @@ jobs:
           curl -fsS --retry 3 --compressed -o sl.zip "https://opendata.samtrafiken.se/gtfs/sl/sl.zip?key=${NYCKEL}"
           ls -la sl.zip
 
+      - name: Vecka
+        id: vecka
+        run: echo "vecka=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # Service ur OpenStreetMap hämtas en gång i veckan. Svarar Overpass inte används senaste lyckade hämtningen.
+      - name: Cache för service
+        id: svcache
+        uses: actions/cache@v4
+        with:
+          path: service.json
+          key: service-${{ steps.vecka.outputs.vecka }}
+          restore-keys: service-
+
+      - name: Hämta service från OpenStreetMap
+        if: steps.svcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: python bygg/service.py service.ny.json && mv service.ny.json service.json
+
       - name: Gör om till JSON
         run: python bygg/gtfs_data.py sl.zip site/data
 

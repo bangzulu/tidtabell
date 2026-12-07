@@ -67,7 +67,11 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get install -y -q osmium-tool > /dev/null
-          curl -fsSL --retry 3 -o sweden.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
+          for url in https://download.geofabrik.de/europe/sweden-latest.osm.pbf \
+                     https://download.openstreetmap.fr/extracts/europe/sweden-latest.osm.pbf; do
+            curl -fsSL --retry 3 --retry-connrefused --retry-delay 20 -o sweden.pbf "$url" && break
+          done
+          test -s sweden.pbf
           osmium extract -b 16.9,58.6,19.8,60.4 sweden.pbf -o lan.pbf --overwrite
           osmium tags-filter lan.pbf nwr/highway=elevator,steps nwr/amenity=toilets,waiting_room,bicycle_parking,parking,atm \
             nwr/vending=public_transport_tickets nwr/shop=ticket nwr/emergency=defibrillator -o svc.pbf --overwrite

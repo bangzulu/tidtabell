@@ -48,7 +48,7 @@ function sokForslag(q) {
   const linjer = sokLinjer(q).slice(0, 6).map((l) => ({
     typ: 'linje', href: `#linje=${encodeURIComponent(l.linje)}`, text: `${l.linje}`,
     hint: [l.trafikslag, ...l.alias.filter((a) => a.toLowerCase() !== l.trafikslag.toLowerCase())].join(' · '),
-    tal: `Linje ${l.linje}, ${[l.trafikslag, ...l.alias].join(', ')}`, trafikslag: l.trafikslag }));
+    tal: `Linje ${l.linje}, ${[l.trafikslag, ...l.alias].join(', ')}`, trafikslag: l.trafikslag, typtext: l.alias.join(' ') }));
   const platser = sok.index.search(q, 8).map((r) => {
     const id = sok.id[Number(r.id.slice(1))];
     const moder = (r.modes || []).map((m) => MODE_SV[m]).filter(Boolean);
@@ -80,7 +80,7 @@ function startaSok() {
     if (!q || !sok) { forslag = []; lb.innerHTML = ''; stang(); antal.textContent = ''; return; }
     forslag = sokForslag(q);
     lb.innerHTML = forslag.map((f, i) => `<li id="sok-${i}" role="option" aria-selected="false" class="${f.typ}" data-i="${i}">`
-      + (f.typ === 'linje' ? `<span class="lbadge" style="--mode:${FARG[f.trafikslag] || FARG.Buss}" aria-hidden="true">${esc(f.text)}</span>`
+      + (f.typ === 'linje' ? `<span class="lbadge" style="${stil(f.text, f.trafikslag, f.typtext)}" aria-hidden="true">${esc(f.text)}</span>`
         : `<span class="pnamn" aria-hidden="true">${esc(f.text)}${f.alias ? ` <span class="alias">(${esc(f.alias)})</span>` : ''}</span>`)
       + `<span class="hint" aria-hidden="true">${esc(f.hint)}</span><span class="sr-only">${esc(f.tal)}</span></li>`).join('');
     const visas = forslag.length > 0;
@@ -113,7 +113,7 @@ async function visaPlats(id) {
   let p;
   try { p = await hamta(`data/platser/${encodeURIComponent(id)}.json`); } catch (e) { status('Hittar ingen sådan plats.'); return; }
   const moder = p.trafikslag;
-  const html = `<div class="sheet plats" style="--mode:${FARG[moder[0]] || FARG.Buss}">`
+  const html = `<div class="sheet plats" style="${stil('', moder[0], '')}">`
     + `<header><div class="top"><span class="ikon" aria-hidden="true">${ikonFor(moder[0])}</span><h1 tabindex="-1">${SR('Plats ')}${esc(p.namn)}</h1></div>`
     + `<p class="mode">${esc([moder.join(' · '), p.kommun].filter(Boolean).join(' · '))}</p></header>`
     + '<main class="plats-main">'
@@ -141,7 +141,7 @@ function linjerHtml(p) {
       const l = rikt[0];
       const t = (l.typ || '').replace(/^tunnelbanans (\S+) linje$/i, (_, f) => f[0].toUpperCase() + f.slice(1) + ' linjen');
       const typ = t && t.toLowerCase() !== mode.toLowerCase() ? `<span class="typ">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : '';
-      return `<li style="--mode:${FARG[mode] || FARG.Buss}"><a class="lbadge" href="${hashFor(l.linje, l.r)}">${SR(`Linjetidtabell för ${mode.toLowerCase()} linje `)}${esc(l.linje)}</a>`
+      return `<li style="${stil(l.linje, mode, l.typ)}"><a class="lbadge" href="${hashFor(l.linje, l.r)}">${SR(`Linjetidtabell för ${mode.toLowerCase()} linje `)}${esc(l.linje)}</a>`
         + `<div>${typ}<ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}">${SR(`Avgångar med linje ${esc(x.linje)} `)}mot ${esc(x.mot)}</a></li>`).join('') + '</ul></div></li>';
     }).join('') + '</ul></div>').join('');
   const nara = (p.nara || []).map((n) => `<li><a href="#plats=${esc(n.id)}">${esc(n.namn)}</a> <span class="typ">${esc(lista(n.trafikslag))}, ${n.meter} m</span></li>`).join('');
@@ -191,7 +191,7 @@ async function hamtaAvgangar(p) {
         const installd = x.state === 'CANCELLED';
         const tid = installd ? `<s aria-hidden="true">${esc(klock(x.scheduled))}</s>${SR(`Avgång ${klock(x.scheduled)} är inställd.`)} <b>Inställd</b>` : esc(x.display || klock(x.expected || x.scheduled));
         const avv = (x.deviations || []).map((v) => v.message).filter(Boolean);
-        return `<tr style="--mode:${FARG[mode] || FARG.Buss}"><td>${nr}</td><th scope="row">${esc(x.destination || '')}${avv.length ? `<span class="avvik">${esc(avv[0])}</span>` : ''}</th>`
+        return `<tr style="${stil(linje, mode === 'Pendelbåt' ? 'Pendelbåt' : mode, x.line.group_of_lines || '')}"><td>${nr}</td><th scope="row">${esc(x.destination || '')}${avv.length ? `<span class="avvik">${esc(avv[0])}</span>` : ''}</th>`
           + `<td>${esc((x.stop_point && x.stop_point.designation) || '')}</td><td class="tid">${tid}</td></tr>`;
       }).join('');
       return `<div class="block" role="region" tabindex="0" aria-labelledby="avg-cap-${gi}"><table class="avgtabell"><caption id="avg-cap-${gi}">${esc(mode)}</caption>`

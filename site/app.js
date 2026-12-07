@@ -2,7 +2,26 @@
 /* Prototyp: linjetidtabell och hållplatstidtabell räknas fram i webbläsaren från data/linjer/<linje>_<riktning>.json.
    Markup och CSS är desamma som i tidtabell_v8.py (WCAG-granskade). */
 
-const FARG = { Buss: '#d71d24', 'Pendelbåt': '#0077b3', Tunnelbana: '#0073aa', 'Pendeltåg': '#c2185b', 'Spårvagn': '#6a6d66', Lokalbana: '#7b4a91' };
+// SL:s linjefärger. Textfärgen (vit/svart) väljs efter kontrast, så att badges och band klarar 4,5:1.
+const FARG = { Buss: '#12151a', 'Pendelbåt': '#00a0d6', 'Båt': '#00a0d6', Tunnelbana: '#0071b9', 'Pendeltåg': '#ec619f', 'Spårvagn': '#7b868c', Lokalbana: '#7b868c' };
+const LINJEFARG = [
+  [/röd/, '#d71d24'], [/grön/, '#148541'], [/blå linje/, '#0071b9'], [/roslagsbanan/, '#8f509d'], [/saltsjöbanan/, '#00a0a0'],
+  [/tvärbanan/, '#e07b00'], [/lidingöbanan/, '#b0632f'], [/nockebybanan/, '#6f7c83'], [/spårväg city/, '#7b868c'],
+];
+const TBANA = { 10: 'blå linje', 11: 'blå linje', 13: 'röd', 14: 'röd', 17: 'grön', 18: 'grön', 19: 'grön' };
+function fargFor(linje, trafikslag, typ = '') {
+  const t = String(typ || '').toLowerCase();
+  if (trafikslag === 'Buss') return t.includes('blåbuss') ? '#0071b9' : FARG.Buss;
+  if (trafikslag === 'Tunnelbana' && TBANA[linje]) return LINJEFARG.find(([re]) => re.test(TBANA[linje]))[1];
+  const m = LINJEFARG.find(([re]) => re.test(t));
+  return m ? m[1] : FARG[trafikslag] || FARG.Buss;
+}
+function textFarg(hex) {
+  const l = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  return 1.05 / (L + 0.05) >= 4.5 ? '#fff' : '#12151a';
+}
+const stil = (linje, trafikslag, typ) => { const bg = fargFor(linje, trafikslag, typ); return `--mode:${bg};--modetext:${textFarg(bg)}`; };
 const MAN = ['', 'januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 const DAGTYP = [['MF', 'Måndag–fredag'], ['L', 'Lördag'], ['S', 'Söndag och helgdag']];
 const ORDTAL = { 2: 'andra', 3: 'tredje', 4: 'fjärde', 5: 'femte' };
@@ -48,7 +67,7 @@ const BYTE = { T: 'tunnelbana', J: 'pendeltåg', L: 'spårväg eller lokalbana' 
 const byteText = (b) => { const n = b.map((x) => BYTE[x]); return 'byte till ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' och ' + n[n.length - 1] : n[0]); };
 
 function huvud(d, h1, band, farg, fore = '') {
-  return `<div class="sheet" style="--mode:${farg}"><header><div class="top"><span class="ikon" aria-hidden="true">${ikonFor(d.trafikslag)}</span>`
+  return `<div class="sheet" style="${farg}"><header><div class="top"><span class="ikon" aria-hidden="true">${ikonFor(d.trafikslag)}</span>`
     + `${fore}<h1 tabindex="-1">${h1}</h1></div><p class="mode">${band}</p></header>`;
 }
 function fot(d) { return `<footer><p>Giltig ${giltighet(d.giltig)}</p><p>Linje ${esc(d.linje)}</p></footer></div>`; }
@@ -57,12 +76,13 @@ function avvikande(d) {
 }
 function anmarkningar(d, nycklar) {
   const k = [...nycklar].sort();
-  return k.length ? `<section aria-labelledby="anmarkningar"><h2 id="anmarkningar">Anmärkningar</h2>${k.map((x) => `<p><b>${x}</b>&nbsp;&nbsp;${esc(d.anm[x])}</p>`).join('')}</section>` : '';
+  return k.length ? `<section aria-labelledby="anmarkningar"><h2 id="anmarkningar">Anmärkningar</h2><p class="anm-hjalp">Avmarkera en anmärkning för att tona ned de turerna i tabellen.</p>`
+    + k.map((x) => `<p class="anmval"><label><input type="checkbox" data-anmval="${x}" checked><b>${x}</b>&nbsp;&nbsp;${esc(d.anm[x])}</label></p>`).join('') + '</section>' : '';
 }
 
 /* ---------------- Linjetidtabell ---------------- */
 function linjetabell(d, lankHpl) {
-  const mode = d.trafikslag, farg = FARG[mode] || FARG.Buss;
+  const mode = d.trafikslag, farg = stil(d.linje, mode, d.typ);
   const namn = (i) => d.hpl[i].namn;
   const rader = d.hpl.map((h, i) => ({ ...h, i })).filter((h) => h.rad);
   const radnamn = new Set(rader.map((r) => r.namn));
@@ -91,21 +111,22 @@ function linjetabell(d, lankHpl) {
       const trs = rader.map((r, ri) => {
         const celler = js.map((t) => {
           const c = t.c.find((x) => x[0] === r.i);
-          if (c) return `<td>${hhmm(tidVid(c))}</td>`;
+          const at = t.a ? ` data-anm="${t.a.join('')}"` : '';
+          if (c) return `<td${at}>${hhmm(tidVid(c))}</td>`;
           const forsta = t.c[0][0], sista = t.c[t.c.length - 1][0];
-          return r.i < forsta || r.i > sista ? `<td>${SR('Går inte hit')}</td>`
-            : `<td class="dash"><span aria-hidden="true">—</span>${SR('Stannar inte')}</td>`;
+          return r.i < forsta || r.i > sista ? `<td${at}>${SR('Går inte hit')}</td>`
+            : `<td class="dash"${at}><span aria-hidden="true">—</span>${SR('Stannar inte')}</td>`;
         }).join('');
         return `<tr><th scope="row">${etikett[ri]}</th>${celler}</tr>`;
       });
       if (js.some((t) => t.a)) {
         js.forEach((t) => (t.a || []).forEach((k) => anvAnm.add(k)));
-        trs.unshift(`<tr class="anm"><th scope="row">Anmärkning</th>${js.map((t) => (t.a ? `<td>${t.a.join('')}</td>` : `<td>${SR('Ingen')}</td>`)).join('')}</tr>`);
+        trs.unshift(`<tr class="anm"><th scope="row">Anmärkning</th>${js.map((t) => (t.a ? `<td data-anm="${t.a.join('')}">${t.a.join('')}</td>` : `<td>${SR('Ingen')}</td>`)).join('')}</tr>`);
       }
       const cid = `dag${di + 1}-b${bi}`;
       const cap = `${mode} linje ${esc(d.linje)} ${esc(rubrik)}. ${dn}: turer som startar ${hhmm(tidVid(js[0].c[0]))} till och med ${hhmm(tidVid(js[js.length - 1].c[0]))}.${nblock > 1 ? ` Del ${bi} av ${nblock}.` : ''}`;
-      block.push(`<div class="block" role="region" tabindex="0" aria-labelledby="${cid}"><table><caption id="${cid}" class="sr-only">${cap}</caption>`
-        + `<thead><tr><th>${SR('Hållplats')}</th>${js.map((t) => `<th>${SR(turRubrik(t))}</th>`).join('')}</tr></thead><tbody>${trs.join('')}</tbody></table></div>`);
+      block.push(`<div class="block" role="region" tabindex="0" aria-labelledby="${cid}"><table data-dag="${kod}"><caption id="${cid}" class="sr-only">${cap}</caption>`
+        + `<thead><tr><th>${SR('Hållplats')}</th>${js.map((t) => `<th data-t="${tidVid(t.c[0])}"${t.a ? ` data-anm="${t.a.join('')}"` : ''}><span class="sr-only nu-sr"></span>${SR(turRubrik(t))}<span class="sr-only avm-sr"></span></th>`).join('')}</tr></thead><tbody>${trs.join('')}</tbody></table></div>`);
     }
     sektioner.push(`<section class="day" aria-labelledby="dag${di + 1}"><h2 class="dayband" id="dag${di + 1}">${dn}</h2>`
       + `<p class="small">Alla hållplatser visas ovan</p>${block.join('')}</section>`);
@@ -136,6 +157,7 @@ function linjetabell(d, lankHpl) {
     + ['T', 'J', 'L'].filter((x) => allaByten.has(x)).map((x) => `<p class="bytesrad"><span class="byte" aria-hidden="true"><i>${x}</i></span>Byte till ${BYTE[x]}</p>`).join('')
     + '</section>';
   return {
+    linje: true,
     titel: `Tidtabell för ${mode.toLowerCase()} linje ${d.linje}: ${rubrik}`,
     html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode + (linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''), farg)
       + `<main><div class="overdel${diagram.length <= 14 ? ' kort' : ''}"><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning. Välj en hållplats för att se avgångarna därifrån.</h2><div class="diagram-scroll" role="region" aria-labelledby="strackning"><ol class="linjediagram${diagram.length > 34 ? ' manga' : ''}">${li}</ol></div></section>`
@@ -145,7 +167,7 @@ function linjetabell(d, lankHpl) {
 
 /* ---------------- Hållplatstidtabell ---------------- */
 function hallplatstabell(d, i, lankHpl, lankLinje) {
-  const mode = d.trafikslag, farg = FARG[mode] || FARG.Buss, hpl = d.hpl[i].namn;
+  const mode = d.trafikslag, farg = stil(d.linje, mode, d.typ), hpl = d.hpl[i].namn;
   const restider = new Map();
   const avg = [];
   for (const t of d.turer) {
@@ -175,19 +197,19 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
   const da = { ...d, anm };
   avg.forEach((a) => { a.k = [...(a.a || []), skyltAnm[a.skylt]].filter(Boolean).sort(); });
   const anvAnm = new Set(avg.flatMap((a) => a.k));
-  const grupper = DAGTYP.map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t)]).filter(([, v]) => v.length);
+  const grupper = DAGTYP.map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t), kod]).filter(([, v]) => v.length);
   if (!grupper.length) return { titel: hpl, html: `<p class="status">Inga avgångar från ${esc(hpl)} med linje ${esc(d.linje)}.</p>` };
   const timmar = [...new Set(avg.map((a) => Math.floor(a.t / 3600)))].sort((a, b) => a - b);
   const rader = timmar.map((h) => {
     const hh = String(h % 24).padStart(2, '0');
-    const celler = grupper.map(([, lista]) => {
+    const celler = grupper.map(([, lista, kod]) => {
       const deps = lista.filter((a) => Math.floor(a.t / 3600) === h);
-      if (!deps.length) return `<td>${SR('Inga avgångar')}</td>`;
-      return '<td>' + deps.map((a) => {
+      if (!deps.length) return `<td data-dag="${kod}">${SR('Inga avgångar')}</td>`;
+      return `<td data-dag="${kod}">` + deps.map((a) => {
         const mm = String(Math.floor(a.t / 60) % 60).padStart(2, '0');
         const syn = `<span class="m">${mm}</span>` + (a.k.length ? `<sup>${a.k.join('')}</sup>` : '');
         const tal = `${hh}:${mm}` + a.k.map((k) => `, anmärkning ${k}: ${anmText(da, k)}`).join('') + '.';
-        return `<span class="avg"><span aria-hidden="true">${syn}</span>${SR(tal)}</span>`;
+        return `<span class="avg" data-t="${a.t}"${a.k.length ? ` data-anm="${a.k.join('')}"` : ''}><span class="sr-only nu-sr"></span><span aria-hidden="true">${syn}</span>${SR(tal)}</span>`;
       }).join(' ') + '</td>';
     }).join('');
     return `<tr><th scope="row"><span aria-hidden="true">${hh}</span>${SR('Klockan ' + hh)}</th>${celler}</tr>`;
@@ -214,10 +236,10 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
     + '<p>Varje rad är en timme och talen är minuter. En bokstav efter minuttalet hänvisar till Anmärkningar.</p></section>';
   return {
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
-    html: huvud(d, `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
+    html: huvud(d, d.hpl[i].plats ? `<a class="platslank" href="#plats=${esc(d.hpl[i].plats)}">${SR('Hållplats ')}${esc(hpl)}${SR(' – alla linjer och avgångar från platsen')}</a>` : `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
       `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
       `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`)
-      + `<main>${restidHtml}<div class="info">${d.hpl[i].plats ? `<section aria-labelledby="platsen"><h2 id="platsen">Platsen</h2><p><a href="#plats=${esc(d.hpl[i].plats)}">Alla linjer och avgångar från ${esc(hpl)}</a></p></section>` : ''}<section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
+      + `<main>${restidHtml}<div class="info"><section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };
 }
@@ -233,6 +255,80 @@ function periodval(d, href) {
       return `<li><a href="${href(x)}"${aktiv ? ' aria-current="page"' : ''}>${giltighet(x)}${nu ? ' (gäller nu)' : ''}</a></li>`;
     }).join('') + '</ul></nav>';
 }
+
+/* ---------------- Byt riktning ---------------- */
+// Linjetabell -> andra riktningens linjetabell. Hållplatstabell -> samma hållplats (samma id, plats eller namn) i andra riktningen.
+async function bytRiktning(p, rp, hpl) {
+  const andra = p.riktningar.find((x) => x.r !== rp.r);
+  if (!andra) return '';
+  let hplId = '';
+  if (hpl) {
+    try {
+      const d2 = await hamta(`data/linjer/${andra.fil}`);
+      const kand = d2.hpl.filter((x) => x.avg);
+      const m = kand.find((x) => x.id === hpl.id) || (hpl.plats && kand.find((x) => x.plats === hpl.plats)) || kand.find((x) => x.namn === hpl.namn);
+      if (m) hplId = m.id;
+    } catch (e) { /* då blir det linjetabellen */ }
+  }
+  const mal = hpl && !hplId ? ', linjetidtabellen' : '';
+  return `<a class="bytrikt" href="${hashFor(p.linje, andra.r, hplId, '')}"><span aria-hidden="true">⇄</span> Byt riktning<span class="sr-only">: mot ${esc(andra.mot)}${mal}</span></a>`;
+}
+
+/* ---------------- Klockan nu ---------------- */
+// Dagtyp för ett datum: lördag L, söndag och helgdag S, annars MF.
+function pask(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+function dagtypFor(dt) {
+  const y = dt.getFullYear(), md = `${dt.getMonth() + 1}-${dt.getDate()}`;
+  const p = pask(y), dag = (n) => { const x = new Date(p); x.setDate(x.getDate() + n); return `${x.getMonth() + 1}-${x.getDate()}`; };
+  const helg = ['1-1', '1-6', '5-1', '6-6', '12-25', '12-26', dag(-2), dag(0), dag(1), dag(39), dag(49)];
+  if (helg.includes(md) || dt.getDay() === 0) return 'S';
+  return dt.getDay() === 6 ? 'L' : 'MF';
+}
+// Markerar nästa avgång (hållplatstabell) eller nästa tur (linjetabell) för dagens dagtyp. Körs om varje halvminut.
+function markeraNu() {
+  const root = $('resultat');
+  root.querySelectorAll('.nu-nasta,.nu-rad,.nu-kol').forEach((el) => el.classList.remove('nu-nasta', 'nu-rad', 'nu-kol'));
+  root.querySelectorAll('.nu-sr').forEach((el) => { el.textContent = ''; });
+  const nu = new Date(), sek = nu.getHours() * 3600 + nu.getMinutes() * 60;
+  const igar = new Date(nu); igar.setDate(igar.getDate() - 1);
+  const kand = [[dagtypFor(igar), sek + 86400], [dagtypFor(nu), sek]];   // nattrafik hör till gårdagens trafikdygn
+  const klocka = nu.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+  for (const [dag, t] of kand) {
+    const avg = [...root.querySelectorAll(`.hpl-tabell td[data-dag="${dag}"] .avg`)].find((a) => Number(a.dataset.t) >= t);
+    if (avg) {
+      avg.classList.add('nu-nasta'); avg.closest('tr').classList.add('nu-rad');
+      avg.querySelector('.nu-sr').textContent = `Nästa avgång, klockan är nu ${klocka}: `;
+      return;
+    }
+    const th = [...root.querySelectorAll(`table[data-dag="${dag}"] thead th[data-t]`)].find((x) => Number(x.dataset.t) >= t);
+    if (th) {
+      const n = th.cellIndex, tabell = th.closest('table');
+      tabell.querySelectorAll('tr').forEach((tr) => tr.cells[n] && tr.cells[n].classList.add('nu-kol'));
+      th.querySelector('.nu-sr').textContent = `Nästa tur, klockan är nu ${klocka}. `;
+      return;
+    }
+  }
+}
+setInterval(() => { if (document.visibilityState === 'visible') markeraNu(); }, 30000);
+
+/* ---------------- Anmärkningar av/på ---------------- */
+// Avmarkerade anmärkningar tonar ned turerna. Hållplatstabellens avgångar tas bort ur uppläsningen,
+// linjetabellens turer får "avmarkerad" i kolumnrubriken.
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('[data-anmval]')) return;
+  const av = [...document.querySelectorAll('[data-anmval]')].filter((x) => !x.checked).map((x) => x.dataset.anmval);
+  document.querySelectorAll('#resultat [data-anm]').forEach((el) => {
+    const dold = [...el.dataset.anm].some((k) => av.includes(k));
+    el.classList.toggle('avmarkerad', dold);
+    if (el.classList.contains('avg')) { if (dold) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden'); }
+    const sr = el.querySelector(':scope > .avm-sr'); if (sr) sr.textContent = dold ? ' Avmarkerad.' : '';
+  });
+  status(av.length ? `Turer med anmärkning ${av.join(', ')} är nedtonade.` : 'Alla turer visas.');
+});
 
 /* ---------------- Gränssnitt ---------------- */
 // Linjediagram som är bredare än fönstret går att skrolla i sidled; då får de tabbstopp så att tangentbordet når dem.
@@ -286,7 +382,10 @@ async function visa() {
     const period = d.perioder && d.perioder.length > 1 ? d.giltig.fran : '';
     const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
     const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
-    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html;
+    const byt = await bytRiktning(p, rp, i >= 0 ? d.hpl[i] : null);
+    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</h1></div>', `</h1>${byt}</div>`);
+    ut.querySelector('.sheet').classList.add(res.linje ? 'linjeblad' : 'hplblad');
+    markeraNu();
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);
     skrollbara();

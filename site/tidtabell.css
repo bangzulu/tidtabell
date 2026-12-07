@@ -9,7 +9,7 @@ div.top{background:var(--dark);color:#fff;padding:14px 24px}
 h1{margin:0;font-size:1.75rem;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}
 h1>span{min-width:0}
 .nr{border:2px solid #fff;font-size:1.25rem;padding:0 9px;border-radius:2px;line-height:1.3}
-.mode{margin:0;background:var(--mode);color:#fff;font-weight:700;padding:5px 24px}
+.mode{margin:0;background:var(--mode);color:var(--modetext,#fff);font-weight:700;padding:5px 24px}
 h2{margin:0}
 .linjediagram{list-style:none;display:flex;margin:0;padding:130px 24px 10px 60px;overflow:hidden}
 .linjediagram li{position:relative;flex:0 0 30px;height:16px}
@@ -97,7 +97,7 @@ td{padding:1px 5px}
 .linjediagram .min{position:absolute;left:50%;top:22px;transform:translateX(-50%);font-size:.8125rem;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.linjediagram.restid{padding:8px 0}.linjediagram .min{position:static;transform:none;margin-left:8px}.linjediagram .min::after{content:" min"}}
 @media print{.linjediagram.restid{padding:95px 16px 22px 30px}.restid-sek{padding:6px 16px 0}}
-.lbadge{display:inline-block;min-width:34px;padding:0 4px;margin-right:8px;border-radius:2px;background:var(--mode);color:#fff;font-weight:700;font-size:.8125rem;text-align:center}
+.lbadge{display:inline-block;min-width:34px;padding:0 4px;margin-right:8px;border-radius:2px;background:var(--mode);color:var(--modetext,#fff);font-weight:700;font-size:.8125rem;text-align:center}
 .plain{list-style:none;padding:0;margin:0}.plain li{margin:0 0 4px}
 
 /* ---- Prototypens gränssnitt ---- */
@@ -264,3 +264,41 @@ h1 .nr{min-width:0}
 .plats .block{padding:0;margin:0 0 12px;overflow-x:auto}
 .plats .block+.block{border-top:0}
 @media (max-width:480px){.plats-main{padding:12px 16px}.plats table{font-size:.875rem}.plats tbody th,.plats tbody td{padding-right:6px}}
+
+/* Byt riktning */
+div.top{flex-wrap:wrap}
+.top .bytrikt{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 14px;border:2px solid #fff;border-radius:4px;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.top .bytrikt:hover{background:#fff;color:var(--dark)}
+.top .bytrikt:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Hållplatsnamnet i rubriken länkar till platssidan */
+h1 a.platslank{color:#fff;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+h1 a.platslank:hover{text-decoration-thickness:3px}
+h1 a.platslank:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Hållplatstabellen i samma bredd som bandet "Avgångar per timme" */
+.block:has(.hpl-tabell){margin:0}
+.hpl-tabell thead th.tim,.hpl-tabell tbody th{width:88px;padding-left:24px}
+/* Klockan nu: nästa avgång och nästa tur */
+:root{--nu:#c2410c}
+.hpl-tabell tr.nu-rad th{box-shadow:inset 6px 0 0 var(--nu)}
+.avg.nu-nasta{position:relative;padding-left:9px;margin-left:2px}
+.avg.nu-nasta::before{content:"";position:absolute;left:0;top:-2px;bottom:-2px;width:3px;background:var(--nu);border-radius:2px}
+.avg.nu-nasta .m{text-decoration:underline 3px var(--nu);text-underline-offset:4px}
+td.nu-kol,th.nu-kol{box-shadow:inset 3px 0 0 var(--nu)}
+/* Anmärkningar av/på */
+.anm-hjalp{font-size:.8125rem;color:#4c5157}
+.anmval label{display:flex;gap:6px;align-items:flex-start;cursor:pointer;min-height:24px}
+.anmval input{width:18px;height:18px;margin:1px 2px 0 0;flex:none;accent-color:#12151a}
+.anmval input:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.avg.avmarkerad,td.avmarkerad{color:#5c6166}
+.avg.avmarkerad .m,td.avmarkerad{text-decoration:line-through}
+.avg.avmarkerad sup{color:#5c6166}
+@media (forced-colors:active){.avg.nu-nasta::before{background:Highlight}.avg.avmarkerad,td.avmarkerad{color:GrayText}}
+/* Utskrift: linjetidtabellen liggande, inga understrykningar, inga skärmkontroller */
+@page linjeblad{size:A4 landscape;margin:10mm}
+@media print{
+.sheet.linjeblad{page:linjeblad}
+a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inherit!important}
+.bytrikt,.anm-hjalp,.perioder,.anmval input{display:none!important}
+.nu-kol,.nu-rad th{box-shadow:none!important}
+.avg.nu-nasta{padding-left:0;margin-left:0}.avg.nu-nasta::before{display:none}.avg.nu-nasta .m{text-decoration:none}
+}

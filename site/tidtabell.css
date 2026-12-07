@@ -118,7 +118,8 @@ td{padding:1px 5px}
 .byt{display:inline-block;margin:0 0 0 0;font:inherit;font-size:.875rem;color:#006699;text-decoration:underline;background:none;border:0;padding:6px 0;min-height:24px;cursor:pointer}
 #resultat:focus{outline:none}
 .app-fot{max-width:1200px;margin:0 auto;padding:16px 24px 40px;font-size:.8125rem;color:#4c5157}
-@media print{.app-head,.valj,.status,h1[tabindex="-1"]:focus{outline:none}
+@media print{.app-head,.valj,.status,.app-fot,.skip{display:none!important}}
+h1[tabindex="-1"]:focus{outline:none}
 
 /* Linjediagram som inte får plats skrollas i sidled */
 .diagram-scroll{overflow-x:auto;overflow-y:hidden}

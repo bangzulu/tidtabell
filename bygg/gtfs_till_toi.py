@@ -116,6 +116,16 @@ def las(feed, linjer=None):
         st[r['trip_id']].append((int(r['stop_sequence']), omr, tid(r['arrival_time']), tid(r['departure_time']),
                                  r['pickup_type'] != '1', r['drop_off_type'] != '1', skylt, r.get('timepoint') == '1',
                                  bokning.get(r.get('pickup_booking_rule_id') or r.get('drop_off_booking_rule_id') or '', '')))
+    # Samma hållplats två gånger i rad (t.ex. två lägen vid Åkersberga station, 13:58 och 13:59) blir ett anrop:
+    # ankomst från det första, avgång och skylt från det sista.
+    for tid_, lista in st.items():
+        lista.sort(); ihop = []
+        for a in lista:
+            if ihop and (a[1] == ihop[-1][1] or stopp[a[1]]['stop_name'] == stopp[ihop[-1][1]]['stop_name']):
+                f = ihop[-1]
+                ihop[-1] = (f[0], f[1], f[2], a[3], f[4] or a[4], f[5] or a[5], a[6], f[7] or a[7], f[8] or a[8])
+            else: ihop.append(a)
+        st[tid_] = ihop
     per_linje = defaultdict(list)
     for tid_, t in trips.items(): per_linje[(t['route_id'], t['direction_id'])].append(tid_)
     return routes, trips, datum, stopp, operator, st, per_linje
@@ -403,6 +413,12 @@ def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran
     fran = fran or min(alla)
     till = min(till, max(alla)) if till else max(alla)
     meddelanden = []
+    # SL:s tidtabellsskifte i december (andra söndagen). Ligger det inom fyra veckor börjar perioden där, även för
+    # linjer vars trafik inte ändras, så att giltigheten blir densamma som i SL:s tryckta tidtabeller.
+    if not fast:
+        sk = next(date(fran.year, 12, d) for d in range(8, 15) if date(fran.year, 12, d).weekday() == 6)
+        if fran < sk <= till and (sk - fran).days < 28:
+            fran = sk; meddelanden.append(f'tidtabellsskifte {sk} (SL:s skiftesdag), perioden börjar där')
     # Tidtabellsskifte: gäller nuvarande tidtabell mindre än fyra veckor till visas den kommande, annars slutar perioden vid skiftet.
     for _ in range(3):
         if fast or not (sk := hitta_skifte(turer, fran, till)): break

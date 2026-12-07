@@ -64,6 +64,7 @@ jobs:
       - name: Hämta service från OpenStreetMap
         if: steps.svcache.outputs.cache-hit != 'true'
         continue-on-error: true
+        timeout-minutes: 12
         run: python bygg/service.py service.ny.json && mv service.ny.json service.json
 
       - name: Gör om till JSON

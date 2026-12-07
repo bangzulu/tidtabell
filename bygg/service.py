@@ -37,19 +37,19 @@ def passar(tags, filt):
 
 
 def hamta():
-    fraga = f'[out:json][timeout:300][bbox:{BBOX}];(' + ''.join(f'{f};' for _, f in KATEGORIER) + ');out center tags;'
+    fraga = f'[out:json][timeout:180][bbox:{BBOX}];(' + ''.join(f'{f};' for _, f in KATEGORIER) + ');out center tags;'
     data = urllib.parse.urlencode({'data': fraga}).encode()
     fel = []
-    for forsok in range(4):
+    for forsok in range(2):
         for url in SERVRAR:
             try:
                 req = urllib.request.Request(url, data=data, headers={'User-Agent': 'bangzulu-tidtabell/1.0 (github.com/bangzulu/tidtabell)'})
-                with urllib.request.urlopen(req, timeout=360) as r:
+                with urllib.request.urlopen(req, timeout=200) as r:
                     return json.loads(r.read().decode('utf-8'))
             except Exception as e:
                 fel.append(f'{url}: {e}')
                 print('  ', fel[-1], file=sys.stderr)
-        time.sleep(30 * (forsok + 1))
+        if forsok == 0: time.sleep(20)
     raise SystemExit('Overpass svarade inte: ' + '; '.join(fel[-3:]))
 
 

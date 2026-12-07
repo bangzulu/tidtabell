@@ -135,13 +135,11 @@ function linjetabell(d, lankHpl) {
     + `<p>Tiderna avser tidigast möjliga avgångstid.</p><p><span aria-hidden="true">—&nbsp;&nbsp;Stannar inte</span>${SR('Ett streck i tabellen betyder att turen inte stannar vid hållplatsen.')}</p>`
     + ['T', 'J', 'L'].filter((x) => allaByten.has(x)).map((x) => `<p class="bytesrad"><span class="byte" aria-hidden="true"><i>${x}</i></span>Byte till ${BYTE[x]}</p>`).join('')
     + '</section>';
-  const hplLankar = `<details class="hpl-lankar"><summary>Avgångar från en hållplats på linjen</summary><ol>`
-    + d.hpl.map((h, i) => (h.avg ? `<li><a href="${lankHpl(i)}">${esc(h.namn)}</a></li>` : '')).join('') + '</ol></details>';
   return {
     titel: `Tidtabell för ${mode.toLowerCase()} linje ${d.linje}: ${rubrik}`,
     html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode + (linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''), farg)
       + `<main><div class="overdel${diagram.length <= 14 ? ' kort' : ''}"><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning. Välj en hållplats för att se avgångarna därifrån.</h2><div class="diagram-scroll" role="region" aria-labelledby="strackning"><ol class="linjediagram${diagram.length > 34 ? ' manga' : ''}">${li}</ol></div></section>`
-      + `<div class="info">${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div></div>${hplLankar}<div id="tider">${sektioner.join('')}</div></main>` + fot(d),
+      + `<div class="info">${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div></div><div id="tider">${sektioner.join('')}</div></main>` + fot(d),
   };
 }
 

@@ -116,14 +116,9 @@ td{padding:1px 5px}
 .valj select:focus-visible,.valj input:focus-visible,.valj button:focus-visible,.byt:focus-visible{outline:3px solid #006699;outline-offset:2px}
 .status{max-width:1200px;margin:0 auto;padding:0 24px;min-height:1.4em;font-size:.875rem;color:#4c5157}
 .byt{display:inline-block;margin:0 0 0 0;font:inherit;font-size:.875rem;color:#006699;text-decoration:underline;background:none;border:0;padding:6px 0;min-height:24px;cursor:pointer}
-.hpl-lankar{max-width:1200px;margin:16px auto 0;padding:0 24px;font-size:.875rem}
-.hpl-lankar summary{cursor:pointer;font-weight:700;min-height:24px}
-.hpl-lankar ol{columns:3 220px;margin:8px 0 0;padding-left:1.5em}
-.hpl-lankar a{color:#006699;display:inline-block;min-height:24px;padding:2px 0}
 #resultat:focus{outline:none}
 .app-fot{max-width:1200px;margin:0 auto;padding:16px 24px 40px;font-size:.8125rem;color:#4c5157}
-@media print{.app-head,.valj,.status,.hpl-lankar,.app-fot,.skip{display:none!important}}
-h1[tabindex="-1"]:focus{outline:none}
+@media print{.app-head,.valj,.status,h1[tabindex="-1"]:focus{outline:none}
 
 /* Linjediagram som inte får plats skrollas i sidled */
 .diagram-scroll{overflow-x:auto;overflow-y:hidden}

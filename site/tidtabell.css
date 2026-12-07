@@ -140,3 +140,57 @@ h1[tabindex="-1"]:focus{outline:none}
 .perioder a[aria-current="page"]{background:#12151a;color:#fff;border-color:#12151a}
 .perioder a:focus-visible{outline:3px solid #006699;outline-offset:2px}
 @media print{.perioder{display:none}}
+
+/* ---- Närmare SL:s tryckta tidtabeller ---- */
+:root{--indrag:144px;--ljusbla:#a6d8f2;--zebra:#e9eaeb}
+div.top{display:flex;align-items:center;gap:12px;padding:12px 24px}
+.ikon{flex:0 0 36px;height:36px;border-radius:6px;background:var(--ljusbla);display:grid;place-items:center}
+.ikon svg{width:28px;height:28px;fill:#12151a}
+h1{font-size:1.625rem}
+h1 .nr{min-width:62px;text-align:center;font-size:1.125rem;padding:1px 6px}
+.mode{padding:2px var(--indrag);font-size:.8125rem;font-weight:700}
+.dayband{padding:4px var(--indrag);font-size:.9375rem}
+.linjediagram{padding:118px 24px 46px 76px}
+.linjediagram .namn{font-size:.6875rem;bottom:18px}
+.linjediagram li::before{top:5px;height:4px}
+.linjediagram li::after{top:4.5px;width:5px;height:5px}
+.linjediagram li.slut::after{top:-0.5px;width:14px;height:14px;margin-left:-7px}
+.endnr{position:absolute;top:-3px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:.75rem;font-weight:700;line-height:1.15;padding:0 4px;white-space:nowrap}
+.linjediagram li.forst .endnr{right:calc(50% + 14px)}
+.linjediagram li.sist .endnr{left:calc(50% + 14px)}
+.byte{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:2px}
+.byte i{font-style:normal;display:block;width:15px;height:15px;background:#12151a;color:#fff;font-size:.625rem;font-weight:700;text-align:center;line-height:15px;border-radius:2px}
+.bytesrad{display:flex;align-items:center;gap:6px}
+.bytesrad .byte{position:static;transform:none}
+table{font-size:.75rem}
+tbody th{min-width:130px;padding:2px 14px 2px 0}
+td{padding:2px 6px}
+.block+.block{border-top-color:var(--ink)}
+@media (min-width:1100px){
+.overdel{display:grid;grid-template-columns:minmax(0,1fr) 440px;align-items:start;gap:0 8px}
+.overdel .info{grid-template-columns:1fr 1fr;padding-top:24px;padding-left:0}
+}
+@media (max-width:760px){
+:root{--indrag:24px}
+h1 .nr{min-width:0}
+.linjediagram{padding:12px 24px}
+.linjediagram .namn{font-size:.875rem}
+.endnr{display:none}
+.byte{position:static;transform:none;display:inline-flex;flex-direction:row;margin-left:8px;vertical-align:middle}
+}
+@media (forced-colors:active){.byte i,.ikon{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas;color:CanvasText}.ikon svg{fill:CanvasText}}
+@media print{
+.mode,.dayband{padding-left:120px}
+.ikon{flex-basis:26px;height:26px}.ikon svg{width:20px;height:20px}
+.linjediagram{padding:92px 16px 40px 60px}
+.overdel{display:grid;grid-template-columns:minmax(0,1fr) 38%;align-items:start}
+.overdel .info{grid-template-columns:1fr 1fr;padding-top:12px}
+}
+@media (min-width:761px){.linjediagram:not(.restid) li{flex-basis:24px}}
+@media print{
+.diagram-scroll .linjediagram:not(.manga){flex-wrap:nowrap}
+.linjediagram:not(.restid) li{flex-basis:17px}
+.linjediagram .namn{font-size:8px}
+.byte i{width:11px;height:11px;line-height:11px;font-size:7px}
+.byte{top:16px}
+}

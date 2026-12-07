@@ -5,7 +5,7 @@
 Logiken för dagtyper, anmärkningar, giltighet och hållplatsordning finns i gtfs_till_toi.py. Här paketeras
 resultatet bara om till JSON. Tider sparas som sekunder efter midnatt på trafikdygnet (kan vara över 86400).
 """
-import json, re, sys, time
+import json, math, re, sys, time
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -20,7 +20,33 @@ def radnyckel(s):
 ORDNING = ['Tunnelbana', 'Pendeltåg', 'Lokalbana', 'Spårvagn', 'Buss', 'Pendelbåt']
 
 
-def linjedata(L, stopp):
+BYTE = {'Tunnelbana': 'T', 'Pendeltåg': 'J', 'Spårvagn': 'L', 'Lokalbana': 'L'}
+
+
+def bytespunkter(routes, trips, st, stopp):
+    """Hållplatsområden där spårtrafik stannar, per bokstav (T tunnelbana, J pendeltåg, L spårväg/lokalbana)."""
+    ut = []
+    for t in trips.values():
+        r = routes[t['route_id']]
+        m = 'Lokalbana' if r.get('route_desc') in G.LOKALBANA else G.TRAFIKSLAG.get(r['route_type'], 'Buss')
+        if m in BYTE: ut.append((BYTE[m], {a[1] for a in st.get(t['trip_id'], [])}))
+    pkt = {}
+    for b, omr in ut:
+        for o in omr: pkt[(b, o)] = (stopp[o]['lat'], stopp[o]['lon'])
+    return list(pkt.items())
+
+
+def byten_nara(omr, stopp, punkter, egen, radie=200):
+    """Spårtrafik inom gångavstånd (radie i meter, fågelvägen) från hållplatsen, utom linjens eget trafikslag."""
+    lat, lon = stopp[omr]['lat'], stopp[omr]['lon']
+    kx = 111320 * math.cos(math.radians(lat)); ut = set()
+    for (b, o), (la, lo) in punkter:
+        if b == BYTE.get(egen) or b in ut: continue
+        if math.hypot((lo - lon) * kx, (la - lat) * 110540) <= radie: ut.add(b)
+    return sorted(ut, key='TJL'.index)
+
+
+def linjedata(L, stopp, punkter=()):
     turer, ordning = L['turer'], L['ordning']
     andel = G.radandelar(turer, ordning)
     alla_rader = all(andel[n] > 0 for n in ordning)
@@ -34,7 +60,10 @@ def linjedata(L, stopp):
     hpl = []
     for i, n in enumerate(ordning):
         rad = alla_rader or i in (0, len(ordning) - 1) or andel[n] > 0
-        hpl.append({'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0})
+        h = {'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0}
+        b = byten_nara(n[0], stopp, punkter, L['mode']) if punkter else []
+        if b: h['byte'] = b
+        hpl.append(h)
     skyltar = {}; ut_turer = []
     anm = {}
     for t, _ in Counter(t for j in turer for t in j['anm']).most_common():
@@ -68,6 +97,7 @@ def main():
     routes, trips, datum, stopp, operator, st, per_linje = G.las(feed)
     print(f'inläst på {time.time() - t0:.0f} s')
     idag = date.today(); index = {}; antal = Counter()
+    punkter = bytespunkter(routes, trips, st, stopp)
     for (route_id, riktning), trip_ids in per_linje.items():
         r = routes[route_id]
         try:
@@ -89,7 +119,7 @@ def main():
         if forval: filer[0], filer[forval] = filer[forval], filer[0]
         lista = [{'fran': L['fran'].isoformat(), 'till': L['till'].isoformat(), 'fil': f} for L, f in zip(perioder, filer)]
         for L, f in zip(perioder, filer):
-            d = linjedata(L, stopp); d['perioder'] = lista
+            d = linjedata(L, stopp, punkter); d['perioder'] = lista
             (ut / 'linjer' / f).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             if f == f'{bas}.json': huvud = d
         L = perioder[forval]

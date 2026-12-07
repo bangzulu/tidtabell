@@ -158,7 +158,7 @@ def hitta_skifte(turer, fran, till):
     bast, poang = None, 0
     for kand in sorted({a for a, _ in spann if a > fran}):
         fore = sum(1 for _, b in spann if b < kand); efter = sum(1 for a, _ in spann if a >= kand)
-        if fore >= 0.2 * len(spann) and efter >= 0.2 * len(spann) and fore + efter > poang: bast, poang = kand, fore + efter
+        if fore >= 0.2 * len(spann) and efter >= 0.2 * len(spann) and fore + efter >= poang: bast, poang = kand, fore + efter   # vid lika: det senare datumet
     return bast
 
 

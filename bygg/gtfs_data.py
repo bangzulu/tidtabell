@@ -47,6 +47,11 @@ def byten_nara(omr, stopp, punkter, egen, radie=200):
     return sorted(ut, key='TJL'.index)
 
 
+def typ_av(beskrivning):
+    """Linjetyp att visa. Blåbuss kommuniceras inte: alla bussar behandlas lika."""
+    return '' if (beskrivning or '').strip().lower() == 'blåbuss' else beskrivning
+
+
 def linjedata(L, stopp, punkter=(), plats=None):
     turer, ordning = L['turer'], L['ordning']
     andel = G.radandelar(turer, ordning)
@@ -83,7 +88,7 @@ def linjedata(L, stopp, punkter=(), plats=None):
         if j['anm']: t['a'] = sorted(anm[x] for x in j['anm'])
         ut_turer.append(t)
     return {
-        'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'mot': L['dest'],
+        'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'mot': L['dest'],
         'giltig': {'fran': L['fran'].isoformat(), 'till': L['till'].isoformat()},
         'allaRader': alla_rader, 'hpl': hpl, 'skyltar': list(skyltar),
         'anm': {k: t for t, k in anm.items()}, 'allmant': [G.ALLMAN], 'turer': ut_turer,
@@ -127,7 +132,7 @@ def main():
             (ut / 'linjer' / f).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
             if f == f'{bas}.json': huvud = d; linjeposter.append((route_id, riktning, f, d))
         L = perioder[forval]
-        post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'riktningar': []})
+        post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'riktningar': []})
         post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': huvud['hpl'][0]['namn'], 'fil': f'{bas}.json',
                                    'giltig': huvud['giltig'], 'perioder': len(lista)})
         antal['riktningar'] += 1; antal['med flera perioder'] += len(lista) > 1
@@ -143,6 +148,7 @@ def main():
             a = (a or '').strip()
             m = re.match(r'tunnelbanans (\S+) linje', a, re.I)
             if m: a = f'{m.group(1).capitalize()} linjen'
+            if a.lower() == 'blåbuss': continue
             if a and a.lower() != p['trafikslag'].lower() and a.lower() not in [x.lower() for x in alias]: alias.append(a)
         linjeindex.append([p['linje'], p['trafikslag'], alias, p['riktningar'][0]['r']])
     n = P.bygg(plats, ut, linjeposter, feed, trips, routes, stopp, linjeindex)

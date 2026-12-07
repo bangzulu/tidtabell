@@ -18,15 +18,17 @@ function laddaSok() {
   if (!laddaSok.p) {
     laddaSok.p = Promise.all([hamta('data/sok.json'), hamta('sok-alias.json').catch(() => ({}))]).then(([s, alias]) => {
       sok = { index: new PlaceIndex(decodeData(s.platser), alias, { types: { stop: true, poi: false, address: false } }),
-        id: s.id, linjer: s.linjer.map(([linje, trafikslag, alias, r]) => ({ linje, trafikslag, alias, r,
-          ord: foldSv([trafikslag, ...alias].join(' ')).split(' ') })) };
+        id: s.id, linjer: s.linjer.map(([linje, trafikslag, a, r]) => {
+          const alias = a.filter((x) => typAv(x));
+          return { linje, trafikslag, alias, r, ord: foldSv([trafikslag, ...alias].join(' ')).split(' ') };
+        }) };
       return sok;
     });
   }
   return laddaSok.p;
 }
 
-// Linjer: siffror matchar linjenumret från början, ord matchar trafikslag eller alias ("röda", "saltsjöbanan", "blåbuss").
+// Linjer: siffror matchar linjenumret från början, ord matchar trafikslag eller alias ("röda", "saltsjöbanan", "tvärbanan").
 function sokLinjer(q) {
   const t = foldSv(q).split(' ').filter((x) => x && x !== 'linje' && x !== 'linjen');
   if (!t.length) return [];
@@ -137,7 +139,7 @@ function linjerHtml(p) {
   const delar = Object.entries(grupper).map(([mode, linjer]) => `<div class="lgrupp"><h3>${esc(mode)}</h3><ul class="plain linjelista">`
     + Object.values(linjer).map((rikt) => {
       const l = rikt[0];
-      const t = (l.typ || '').replace(/^tunnelbanans (\S+) linje$/i, (_, f) => f[0].toUpperCase() + f.slice(1) + ' linjen');
+      const t = typAv(l.typ).replace(/^tunnelbanans (\S+) linje$/i, (_, f) => f[0].toUpperCase() + f.slice(1) + ' linjen');
       const typ = t && t.toLowerCase() !== mode.toLowerCase() ? `<span class="typ">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : '';
       return `<li style="${stil(l.linje, mode, l.typ)}"><a class="lbadge" href="${hashFor(l.linje, l.r)}">${SR(`Linjetidtabell för ${mode.toLowerCase()} linje `)}${esc(l.linje)}</a>`
         + `<div>${typ}<ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}"><span class="pil" aria-hidden="true">→</span>${SR(`Avgångar med linje ${esc(x.linje)} mot `)}${esc(x.mot)}</a></li>`).join('') + '</ul></div></li>';

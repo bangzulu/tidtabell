@@ -11,7 +11,7 @@ const LINJEFARG = [
 const TBANA = { 10: 'blå linje', 11: 'blå linje', 13: 'röd', 14: 'röd', 17: 'grön', 18: 'grön', 19: 'grön' };
 function fargFor(linje, trafikslag, typ = '') {
   const t = String(typ || '').toLowerCase();
-  if (trafikslag === 'Buss') return t.includes('blåbuss') ? '#0071b9' : FARG.Buss;
+  if (trafikslag === 'Buss') return FARG.Buss;   // alla bussar lika
   if (trafikslag === 'Tunnelbana' && TBANA[linje]) return LINJEFARG.find(([re]) => re.test(TBANA[linje]))[1];
   const m = LINJEFARG.find(([re]) => re.test(t));
   return m ? m[1] : FARG[trafikslag] || FARG.Buss;
@@ -49,8 +49,9 @@ const anmText = (d, k) => esc(d.anm[k].replace(/\.$/, ''));
 function median(v) { const s = [...v].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 
 // Linjetyp från GTFS (route_desc): blåbuss, Närtrafiken, Ersättningsbuss, tunnelbanans röda linje …
+const typAv = (t) => (/^\s*blåbuss\s*$/i.test(t || '') ? '' : (t || '').trim());   // blåbuss kommuniceras inte
 function linjetyp(d) {
-  const t = (d.typ || '').trim();
+  const t = typAv(d.typ);
   if (!t || t.toLowerCase() === d.trafikslag.toLowerCase()) return '';
   const m = t.match(/^tunnelbanans (\S+) linje$/i);
   if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} linjen`;
@@ -400,7 +401,7 @@ async function start() {
   const grupper = {};
   index.linjer.forEach((l) => { (grupper[l.trafikslag] = grupper[l.trafikslag] || []).push(l); });
   $('linje').innerHTML = '<option value="">Välj linje</option>' + Object.entries(grupper).map(([m, ls]) => `<optgroup label="${esc(m)}">`
-    + ls.map((l) => `<option value="${esc(l.linje)}">${esc(l.linje)}${l.typ && l.typ.toLowerCase() !== m.toLowerCase() ? ' – ' + esc(l.typ) : ''}</option>`).join('') + '</optgroup>').join('');
+    + ls.map((l) => `<option value="${esc(l.linje)}">${esc(l.linje)}${typAv(l.typ) && typAv(l.typ).toLowerCase() !== m.toLowerCase() ? ' – ' + esc(typAv(l.typ)) : ''}</option>`).join('') + '</optgroup>').join('');
   $('version').textContent = `Data från SL:s GTFS-flöde, version ${index.version}, bearbetad ${index.skapad}. Tidtabellerna räknas fram i webbläsaren.`;
   $('linje').addEventListener('change', () => fyllRiktning($('linje').value));
   $('riktning').addEventListener('change', (e) => fyllHpl(linjePost($('linje').value), e.target.value));

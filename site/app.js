@@ -47,9 +47,9 @@ const ikonFor = (mode) => `<svg viewBox="0 0 32 32" width="32" height="32" focus
 const BYTE = { T: 'tunnelbana', J: 'pendeltåg', L: 'spårväg eller lokalbana' };
 const byteText = (b) => { const n = b.map((x) => BYTE[x]); return 'byte till ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' och ' + n[n.length - 1] : n[0]); };
 
-function huvud(d, h1, band, farg) {
+function huvud(d, h1, band, farg, fore = '') {
   return `<div class="sheet" style="--mode:${farg}"><header><div class="top"><span class="ikon" aria-hidden="true">${ikonFor(d.trafikslag)}</span>`
-    + `<h1 tabindex="-1">${h1}</h1></div><p class="mode">${band}</p></header>`;
+    + `${fore}<h1 tabindex="-1">${h1}</h1></div><p class="mode">${band}</p></header>`;
 }
 function fot(d) { return `<footer><p>Giltig ${giltighet(d.giltig)}</p><p>Linje ${esc(d.linje)}</p></footer></div>`; }
 function avvikande(d) {
@@ -111,10 +111,12 @@ function linjetabell(d, lankHpl) {
       + `<p class="small">Alla hållplatser visas ovan</p>${block.join('')}</section>`);
   });
   // Linjediagram (unika namn i ordning)
-  const diagram = [], byten = {};
-  d.hpl.forEach((h) => { if (!diagram.includes(h.namn)) { diagram.push(h.namn); byten[h.namn] = h.byte || []; } });
+  const diagram = [], byten = {}, hplIndex = {};
+  d.hpl.forEach((h, k) => {
+    if (!diagram.includes(h.namn)) { diagram.push(h.namn); byten[h.namn] = h.byte || []; }
+    if (h.avg && !(h.namn in hplIndex)) hplIndex[h.namn] = k;   // första läget där man kan stiga på
+  });
   const allaByten = new Set(Object.values(byten).flat());
-  const endnr = `<span class="endnr" aria-hidden="true">${esc(d.linje)}</span>`;
   const li = diagram.map((n, i) => {
     const cs = [], extra = [], b = byten[n];
     if (i === 0) { cs.push('slut', 'forst'); extra.push('första hållplats'); }
@@ -123,7 +125,10 @@ function linjetabell(d, lankHpl) {
     if (!d.allaRader && radnamn.has(n)) extra.push('finns i tidtabellen');
     if (b.length) extra.push(byteText(b));
     const ikoner = b.length ? `<span class="byte" aria-hidden="true">${b.map((x) => `<i>${x}</i>`).join('')}</span>` : '';
-    return `<li class="${cs.join(' ')}"><span class="namn">${esc(n)}${extra.length ? SR(', ' + extra.join(', ')) : ''}</span>${ikoner}${i === 0 || i === diagram.length - 1 ? endnr : ''}</li>`;
+    const inre = `${esc(n)}${extra.length ? SR(', ' + extra.join(', ')) : ''}`;
+    // Namnet länkar till hållplatstabellen (inte sista hållplatsen, där ingen kan stiga på)
+    const namn = n in hplIndex ? `<a class="namn" href="${lankHpl(hplIndex[n])}">${inre}</a>` : `<span class="namn">${inre}</span>`;
+    return `<li class="${cs.join(' ')}">${namn}${ikoner}</li>`;
   }).join('');
   const forkl = `<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2>`
     + (d.allaRader ? '' : `<p>Alla hållplatser för linje ${esc(d.linje)} mot ${esc(d.mot)} finns ovan. Hållplatsnamn i fet stil förekommer i tidtabellen nedan.</p>`)
@@ -135,13 +140,13 @@ function linjetabell(d, lankHpl) {
   return {
     titel: `Tidtabell för ${mode.toLowerCase()} linje ${d.linje}: ${rubrik}`,
     html: huvud(d, `<span class="nr"><span class="sr-only">${mode} linje </span>${esc(d.linje)}</span><span>&nbsp;${esc(rubrik)}</span>`, mode + (linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''), farg)
-      + `<main><div class="overdel"><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning</h2><div class="diagram-scroll" role="region" aria-labelledby="strackning"><ol class="linjediagram${diagram.length > 34 ? ' manga' : ''}">${li}</ol></div></section>`
+      + `<main><div class="overdel${diagram.length <= 14 ? ' kort' : ''}"><section aria-labelledby="strackning"><h2 id="strackning" class="sr-only">Linjens hållplatser i ordning. Välj en hållplats för att se avgångarna därifrån.</h2><div class="diagram-scroll" role="region" aria-labelledby="strackning"><ol class="linjediagram${diagram.length > 34 ? ' manga' : ''}">${li}</ol></div></section>`
       + `<div class="info">${forkl}${avvikande(d)}${anmarkningar(d, anvAnm)}</div></div>${hplLankar}<div id="tider">${sektioner.join('')}</div></main>` + fot(d),
   };
 }
 
 /* ---------------- Hållplatstidtabell ---------------- */
-function hallplatstabell(d, i) {
+function hallplatstabell(d, i, lankHpl, lankLinje) {
   const mode = d.trafikslag, farg = FARG[mode] || FARG.Buss, hpl = d.hpl[i].namn;
   const restider = new Map();
   const avg = [];
@@ -199,18 +204,21 @@ function hallplatstabell(d, i) {
   if (foljande.length) {
     const pkt = [`<li class="slut fet"><span class="namn">${esc(hpl)}</span>${SR(', här')}</li>`].concat(foljande.map((k, n) => {
       const r = restider.get(k), med = Math.floor(median(r) + 0.5), a = Math.min(...r), b = Math.max(...r);
-      return `<li${n === foljande.length - 1 ? ' class="slut"' : ''}><span class="namn">${esc(d.hpl[k].namn)}</span><span class="min" aria-hidden="true">${med}</span>${SR(', ' + minuter(a, b))}</li>`;
+      const inre = `${esc(d.hpl[k].namn)}${SR(', ' + minuter(a, b))}`;
+      const namn = d.hpl[k].avg ? `<a class="namn" href="${lankHpl(k)}">${inre}</a>` : `<span class="namn">${inre}</span>`;
+      return `<li${n === foljande.length - 1 ? ' class="slut"' : ''}>${namn}<span class="min" aria-hidden="true">${med}</span></li>`;
     }));
     restidHtml = `<section class="restid-sek" aria-labelledby="restid"><h2 id="restid">Restid från ${esc(hpl)}<span class="enhet" aria-hidden="true">, minuter (median)</span></h2>`
       + `<div class="diagram-scroll" role="region" aria-labelledby="restid"><ol class="linjediagram restid">${pkt.join('')}</ol></div></section>`;
   }
-  const legend = `<li><span class="lbadge" aria-hidden="true">${esc(d.linje)}</span><span class="sr-only">Linje ${esc(d.linje)}: </span>mot ${esc(mot)}</li>`;
+  const legend = `<li><a class="lbadge" href="${lankLinje}"><span class="sr-only">Linjetidtabell för linje </span>${esc(d.linje)}</a> mot ${esc(mot)}</li>`;
   const forkl = '<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2><p>Tiderna avser tidigast möjliga avgångstid.</p>'
     + '<p>Varje rad är en timme och talen är minuter. En bokstav efter minuttalet hänvisar till Anmärkningar.</p></section>';
   return {
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
-    html: huvud(d, `<span class="linjer" aria-hidden="true"><span class="nr">${esc(d.linje)}</span></span><span>&nbsp;${SR('Hållplats ')}${esc(hpl)}</span>`,
-      `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg)
+    html: huvud(d, `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
+      `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
+      `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`)
       + `<main>${restidHtml}<div class="info"><section aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };
@@ -277,7 +285,7 @@ async function visa() {
     $('hpl').value = i >= 0 ? h.hallplats : '';
     const period = d.perioder && d.perioder.length > 1 ? d.giltig.fran : '';
     const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
-    const res = i >= 0 ? hallplatstabell(d, i) : linjetabell(d, lank);
+    const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
     ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html;
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);

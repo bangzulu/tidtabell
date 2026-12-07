@@ -71,16 +71,32 @@ def main():
     for (route_id, riktning), trip_ids in per_linje.items():
         r = routes[route_id]
         try:
-            L = G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag)
+            L0 = G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, behall_slut=True)
         except G.IngenTrafik:
             antal['ingen trafik'] += 1; continue
-        d = linjedata(L, stopp)
-        fil = f'{G.slug(L["linje"])}_{riktning}.json'
-        (ut / 'linjer' / fil).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        # Byts en tydlig del av turerna inne i perioden (t.ex. nya tider från 25 mars) blir det flera perioder,
+        # var och en med egen tidtabell, i stället för anmärkningar som "Går till och med 24 mars".
+        perioder = []
+        for pf, pt in G.inre_skiften(L0['raa'], L0['fran'], L0['till']):
+            try: perioder.append(L0 if (pf, pt) == (L0['fran'], L0['till']) else
+                                 G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=pf, till=pt))
+            except G.IngenTrafik: pass
+        if not perioder: antal['ingen trafik'] += 1; continue
+        bas = f'{G.slug(L0["linje"])}_{riktning}'
+        filer = [f'{bas}.json' if n == 0 else f'{bas}_p{n + 1}.json' for n in range(len(perioder))]
+        # Förvald period: den som gäller idag, annars den första
+        forval = next((n for n, L in enumerate(perioder) if L['fran'] <= idag <= L['till']), 0)
+        if forval: filer[0], filer[forval] = filer[forval], filer[0]
+        lista = [{'fran': L['fran'].isoformat(), 'till': L['till'].isoformat(), 'fil': f} for L, f in zip(perioder, filer)]
+        for L, f in zip(perioder, filer):
+            d = linjedata(L, stopp); d['perioder'] = lista
+            (ut / 'linjer' / f).write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            if f == f'{bas}.json': huvud = d
+        L = perioder[forval]
         post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': L['beskrivning'], 'riktningar': []})
-        post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': d['hpl'][0]['namn'], 'fil': fil,
-                                   'giltig': d['giltig']})
-        antal['riktningar'] += 1
+        post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': huvud['hpl'][0]['namn'], 'fil': f'{bas}.json',
+                                   'giltig': huvud['giltig'], 'perioder': len(lista)})
+        antal['riktningar'] += 1; antal['med flera perioder'] += len(lista) > 1
     linjer = sorted(index.values(), key=lambda p: (ORDNING.index(p['trafikslag']) if p['trafikslag'] in ORDNING else 99,
                                                   radnyckel(p['linje'])))
     for p in linjer: p['riktningar'].sort(key=lambda x: x['r'])

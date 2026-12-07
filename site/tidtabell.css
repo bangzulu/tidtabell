@@ -131,3 +131,12 @@ h1[tabindex="-1"]:focus{outline:none}
 .diagram-scroll:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 @media (max-width:760px){.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;padding-right:24px}}
 @media print{.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;flex-wrap:wrap;row-gap:110px}}
+
+/* Periodval när tiderna ändras under perioden */
+.perioder{max-width:1200px;margin:0 auto 12px;padding:0 24px;font-size:.9375rem}
+.perioder p{margin:0 0 6px}
+.perioder ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.perioder a{display:inline-block;padding:8px 14px;min-height:24px;border:2px solid #5c6166;border-radius:4px;color:#12151a;text-decoration:none;font-weight:600}
+.perioder a[aria-current="page"]{background:#12151a;color:#fff;border-color:#12151a}
+.perioder a:focus-visible{outline:3px solid #006699;outline-offset:2px}
+@media print{.perioder{display:none}}

@@ -199,6 +199,18 @@ function hallplatstabell(d, i) {
   };
 }
 
+/* ---------------- Perioder ---------------- */
+// Byts tiderna inne i perioden finns en tidtabell per period. Länkarna byter period; aktuell period markeras.
+function periodval(d, href) {
+  if (!d.perioder || d.perioder.length < 2) return '';
+  const idag = new Date().toISOString().slice(0, 10);
+  return `<nav class="perioder" aria-label="Tidtabellens giltighetsperiod"><p>Tidtabellen ändras under perioden. Välj period:</p><ul>`
+    + d.perioder.map((x) => {
+      const aktiv = x.fran === d.giltig.fran, nu = x.fran <= idag && idag <= x.till;
+      return `<li><a href="${href(x)}"${aktiv ? ' aria-current="page"' : ''}>${giltighet(x)}${nu ? ' (gäller nu)' : ''}</a></li>`;
+    }).join('') + '</ul></nav>';
+}
+
 /* ---------------- Gränssnitt ---------------- */
 // Linjediagram som är bredare än fönstret går att skrolla i sidled; då får de tabbstopp så att tangentbordet når dem.
 function skrollbara() {
@@ -209,7 +221,7 @@ function skrollbara() {
 window.addEventListener('resize', () => { clearTimeout(skrollbara.t); skrollbara.t = setTimeout(skrollbara, 200); });
 let index = null;
 const lasHash = () => Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-const hashFor = (linje, r, hplId) => '#' + new URLSearchParams(Object.assign({ linje, riktning: r }, hplId ? { hallplats: hplId } : {})).toString();
+const hashFor = (linje, r, hplId, period) => '#' + new URLSearchParams(Object.assign({ linje, riktning: r }, hplId ? { hallplats: hplId } : {}, period ? { period } : {})).toString();
 const linjePost = (l) => index.linjer.find((x) => x.linje === l);
 const riktningsPost = (p, r) => p.riktningar.find((x) => x.r === r) || p.riktningar[0];
 const status = (t) => { $('status').textContent = t; };
@@ -240,12 +252,16 @@ async function visa() {
   await fyllRiktning(p.linje, rp.r);
   status('Hämtar tidtabellen …');
   try {
-    const d = await hamta(`data/linjer/${rp.fil}`);
+    let d = await hamta(`data/linjer/${rp.fil}`);
+    // Flera perioder (t.ex. nya tider från 25 mars): välj den som står i adressen, annars den förvalda
+    const per = (d.perioder || []).find((x) => x.fran === h.period);
+    if (per && per.fil !== rp.fil) d = await hamta(`data/linjer/${per.fil}`);
     let i = h.hallplats ? d.hpl.findIndex((x) => x.id === h.hallplats && x.avg) : -1;
     $('hpl').value = i >= 0 ? h.hallplats : '';
-    const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id);
+    const period = d.perioder && d.perioder.length > 1 ? d.giltig.fran : '';
+    const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
     const res = i >= 0 ? hallplatstabell(d, i) : linjetabell(d, lank);
-    ut.innerHTML = res.html;
+    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html;
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);
     skrollbara();
@@ -268,7 +284,8 @@ async function start() {
     e.preventDefault();
     const l = $('linje').value; if (!l) { status('Välj en linje först.'); $('linje').focus(); return; }
     const r = (document.querySelector('input[name=riktning]:checked') || {}).value;
-    const ny = hashFor(l, r, $('hpl').value);
+    const nu = lasHash();   // behåll vald period om linje och riktning är desamma
+    const ny = hashFor(l, r, $('hpl').value, nu.linje === l && nu.riktning === r ? nu.period : '');
     if (ny === location.hash) visa(); else location.hash = ny;
   });
   window.addEventListener('hashchange', visa);

@@ -47,6 +47,33 @@ def byten_nara(omr, stopp, punkter, egen, radie=200):
     return sorted(ut, key='TJL'.index)
 
 
+def sla_ihop_s(per_linje, routes, trips, st):
+    """Snabbvarianter (27S, 28S …) visas i samma tabell som grundlinjen, som i SL:s tryckta tidtabeller.
+    Turerna får anmärkningen "27S: stannar inte vid alla hållplatser". Riktningen matchas på ändhållplatserna."""
+    nr = {r['route_short_name']: rid for rid, r in routes.items()}
+    def andar(tids):
+        c = Counter()
+        for t in list(tids)[:200]:
+            a = sorted(st.get(t, []))
+            if a: c[a[-1][1]] += 1
+        return c
+    ny, etiketter, alias = dict(per_linje), {}, {}
+    for (rid, rikt), tids in per_linje.items():
+        namn = routes[rid]['route_short_name']
+        if not (namn.endswith('S') and namn[:-1] in nr): continue
+        bas = nr[namn[:-1]]
+        if routes[bas].get('route_desc') != routes[rid].get('route_desc'): continue
+        kand = [k for k in per_linje if k[0] == bas]
+        if not kand: continue
+        mina = andar(tids)
+        mal = max(kand, key=lambda k: sum((andar(per_linje[k]) & mina).values()))
+        ny[mal] = list(ny[mal]) + list(tids); del ny[(rid, rikt)]
+        etiketter.setdefault(bas, {}).update({t: f'{namn}: stannar inte vid alla hållplatser.' for t in tids})
+        alias.setdefault(routes[bas]['route_short_name'], set()).add(namn)
+    if alias: print('  snabbvarianter i grundlinjen:', {k: sorted(v) for k, v in alias.items()})
+    return ny, etiketter, alias
+
+
 def typ_av(beskrivning):
     """Linjetyp att visa. Blåbuss kommuniceras inte: alla bussar behandlas lika."""
     return '' if (beskrivning or '').strip().lower() == 'blåbuss' else beskrivning
@@ -91,7 +118,9 @@ def linjedata(L, stopp, punkter=(), plats=None):
         'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'mot': L['dest'],
         'giltig': {'fran': L['fran'].isoformat(), 'till': L['till'].isoformat()},
         'allaRader': alla_rader, 'hpl': hpl, 'skyltar': list(skyltar),
-        'anm': {k: t for t, k in anm.items()}, 'allmant': [G.ALLMAN], 'turer': ut_turer,
+        'anm': {k: t for t, k in anm.items()}, 'turer': ut_turer,
+        'allmant': ([f'Ändrad trafik {G.fmt_int([list(x) for x in L["storning"]])}. Tiderna i tabellen gäller inte då – sök din resa i SL-appen eller på sl.se.']
+                    if L.get('storning') else []) + [G.ALLMAN],
     }
 
 
@@ -107,18 +136,20 @@ def main():
     idag = date.today(); index = {}; antal = Counter()
     punkter = bytespunkter(routes, trips, st, stopp)
     plats = P.Platser(typeahead); linjeposter = []
+    per_linje, etiketter, s_alias = sla_ihop_s(per_linje, routes, trips, st)
     for (route_id, riktning), trip_ids in per_linje.items():
         r = routes[route_id]
+        et = etiketter.get(route_id)
         try:
-            L0 = G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, behall_slut=True)
+            L0 = G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, behall_slut=True, etikett=et)
         except G.IngenTrafik:
             antal['ingen trafik'] += 1; continue
         # Byts en tydlig del av turerna inne i perioden (t.ex. nya tider från 25 mars) blir det flera perioder,
         # var och en med egen tidtabell, i stället för anmärkningar som "Går till och med 24 mars".
         perioder = []
-        for pf, pt in G.inre_skiften(L0['raa'], L0['fran'], L0['till']):
+        for pf, pt in G.inre_skiften(L0['raa'], L0['fran'], L0['till'], tvingade=L0['tidiga']):
             try: perioder.append(L0 if (pf, pt) == (L0['fran'], L0['till']) else
-                                 G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=pf, till=pt))
+                                 G.forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=pf, till=pt, etikett=et))
             except G.IngenTrafik: pass
         if not perioder: antal['ingen trafik'] += 1; continue
         bas = f'{G.slug(L0["linje"])}_{riktning}'
@@ -150,6 +181,7 @@ def main():
             if m: a = f'{m.group(1).capitalize()} linjen'
             if a.lower() == 'blåbuss': continue
             if a and a.lower() != p['trafikslag'].lower() and a.lower() not in [x.lower() for x in alias]: alias.append(a)
+        alias += sorted(s_alias.get(p['linje'], ()))
         linjeindex.append([p['linje'], p['trafikslag'], alias, p['riktningar'][0]['r']])
     n = P.bygg(plats, ut, linjeposter, feed, trips, routes, stopp, linjeindex)
     print(f'{n} platser med linjer')

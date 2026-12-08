@@ -134,13 +134,14 @@ def las(feed, linjer=None):
 
 
 # ---------- turer ----------
-def turer_for(trip_ids, trips, datum, st, operator):
+def turer_for(trip_ids, trips, datum, st, operator, etikett=None):
     """Slår ihop turer med exakt samma tider (GTFS delar ofta upp en tur på flera trip_id med olika datum)."""
     sammanslagna = {}
     for tid_ in trip_ids:
         anrop = [a[1:] for a in sorted(st.get(tid_, []))]
         if not anrop: continue
-        j = sammanslagna.setdefault(tuple(anrop), {'anrop': anrop, 'datum': set(), 'operator': Counter()})
+        e = (etikett or {}).get(tid_, '')
+        j = sammanslagna.setdefault((tuple(anrop), e), {'anrop': anrop, 'datum': set(), 'operator': Counter(), 'etikett': e})
         j['datum'] |= datum.get(trips[tid_]['service_id'], set())
         j['operator'][operator.get(tid_, '')] += 1
     return list(sammanslagna.values())
@@ -155,7 +156,7 @@ def sla_ihop_varianter(turer, fran, till):
         j = {**j, 'datum': {d for d in j['datum'] if fran <= d <= till}}
         if not j['datum']: continue
         typer = frozenset(kategori(d, helg) for d in j['datum'] if d not in helg)   # slå bara ihop varianter för samma sorts dagar
-        grupper[(tuple(a[0] for a in j['anrop']), j['anrop'][0][2], typer)].append(j)
+        grupper[(tuple(a[0] for a in j['anrop']), j['anrop'][0][2], typer, j.get('etikett', ''))].append(j)
     ut = []
     for g in grupper.values():
         g.sort(key=lambda j: -len(j['datum'])); bas = dict(g[0]); bas['datum'] = set().union(*(j['datum'] for j in g))
@@ -174,11 +175,20 @@ def hitta_skifte(turer, fran, till):
     return bast
 
 
-def inre_skiften(turer, fran, till, minsta=21, max_perioder=3):
+def inre_skiften(turer, fran, till, minsta=21, max_perioder=3, tvingade=()):
     """Datum inne i perioden där en tydlig del av turerna byts ut (t.ex. nya tider från 25 mars).
     Turer som slutar inom två veckor före och turer som börjar inom två veckor efter räknas ihop, så att
     vardags- och helgturer som byts några dagar isär (påsk) ger ett gemensamt skifte. Ger en lista med (från, till)."""
-    spann = [(min(d), max(d)) for j in turer if (d := [x for x in j['datum'] if fran <= x <= till])]
+    for t in sorted(tvingade):
+        # Skifte strax efter SL:s skiftesdag (t.ex. ny tidtabell 19 december): den korta perioden före blir en egen period
+        if fran < t <= till:
+            return [(fran, t - timedelta(1))] + inre_skiften(turer, t, till, minsta, max_perioder - 1)
+    # Korta avvikelser (banarbeten) är inga tidtabellsskiften: deras dagar räknas inte här
+    helg = set().union(*(helgdagar(y)[0] | helgdagar(y)[1] for y in range(fran.year, till.year + 1)))
+    vanl = {fran + timedelta(i) for i in range((till - fran).days + 1)} - helg
+    bort = {d for a, b in korta_avvikelser([{**j, 'datum': {x for x in j['datum'] if fran <= x <= till}} for j in turer], vanl, helg)
+            for d in vanl if a <= d <= b}
+    spann = [(min(d), max(d)) for j in turer if (d := [x for x in j['datum'] if fran <= x <= till and x not in bort])]
     n = len(spann)
     def dela(a, b, djup):
         if djup >= max_perioder - 1 or (b - a).days < 2 * minsta: return [(a, b)]
@@ -186,7 +196,9 @@ def inre_skiften(turer, fran, till, minsta=21, max_perioder=3):
         for c in sorted({x for x, _ in spann if a + timedelta(minsta) <= x <= b - timedelta(minsta)}):
             borjar = sum(1 for x, _ in spann if c <= x < c + timedelta(14))
             slutar = sum(1 for x, y in spann if c - timedelta(14) <= y < c and x >= a and y < b - timedelta(6))
-            if borjar >= max(2, 0.08 * n) and slutar >= max(2, 0.08 * n) and borjar + slutar > poang:
+            # Skifte: turer byts ut (några slutar, några börjar), eller en stor del tillkommer/försvinner (t.ex. skolturer från 16 januari)
+            byts = borjar >= 2 and slutar >= 2 and borjar + slutar >= max(6, 0.08 * n)
+            if (byts or borjar >= 0.15 * n or slutar >= 0.15 * n) and borjar + slutar > poang:
                 bast, poang = c, borjar + slutar
         if not bast: return [(a, b)]
         return dela(a, bast - timedelta(1), djup + 1)[:1] + dela(bast, b, djup + 1)
@@ -267,13 +279,56 @@ def monster_mf(D, vanl, fore):
     return texter
 
 
-def klassa(turer, fran, till):
-    """Ger varje tur sina dagtyper och eventuell anmärkningstext."""
+def korta_avvikelser(turer, vanliga_dagar, helg, max_dagar=16):
+    """Korta perioder (högst ~två veckor) då trafiken tillfälligt avviker från det vanliga, t.ex. banarbeten eller
+    påsklov 20–31 mars: samma veckodag före och efter perioden har samma turer, men dagarna i perioden avviker.
+    Turerna klassas då utan de dagarna och perioden blir en allmän rad i stället för många anmärkningar.
+    Jul/nyår räknas inte: de avvikelserna står kvar som anmärkningar. Varaktiga ändringar (nya helgtider från
+    3 april) fångas inte, eftersom dagarna efter då skiljer sig från dagarna före."""
+    if len(vanliga_dagar) <= 60: return []
+    per_vdag = defaultdict(list)
+    for d in sorted(vanliga_dagar): per_vdag[d.weekday()].append(d)
+    gar = defaultdict(set)
+    for i, j in enumerate(turer):
+        for d in j['datum']: gar[d].add(i)
+    normal = {w: {i for i in range(len(turer)) if sum(d in turer[i]['datum'] for d in ds_) >= 0.5 * len(ds_)} for w, ds_ in per_vdag.items()}
+    grans = lambda w: max(2, 0.03 * len(normal[w]))
+    jul = lambda d: (d.month == 12 and d.day >= 20) or (d.month == 1 and d.day <= 7)
+    avv = [d for d in sorted(vanliga_dagar) if normal[d.weekday()] and not jul(d) and len(gar[d] ^ normal[d.weekday()]) >= grans(d.weekday())]
+    avv_m = set(avv)
+    fonster = []
+    for d in avv:
+        if fonster and (d - fonster[-1][-1]).days <= 3: fonster[-1].append(d)
+        else: fonster.append([d])
+    ut = []
+    for f in fonster:
+        a, b = f[0], f[-1]
+        if len(f) < 2 or (b - a).days >= max_dagar: continue
+        # Tillfällig: närmaste samma veckodag före och efter perioden har (nästan) samma turer
+        tillfallig = 0
+        for d in f:
+            # Närmaste vanliga (ej avvikande) samma veckodag före och efter, inom fem veckor
+            fore = next((x for x in reversed(per_vdag[d.weekday()]) if x < a and x not in avv_m), None)
+            efter = next((x for x in per_vdag[d.weekday()] if x > b and x not in avv_m), None)
+            if fore and efter and (a - fore).days <= 35 and (efter - b).days <= 35 and len(gar[fore] ^ gar[efter]) < grans(d.weekday()):
+                tillfallig += 1
+        if tillfallig >= 0.6 * len(f): ut.append((a, b))
+    return ut
+
+
+def klassa(turer, fran, till, storning=None):
+    """Ger varje tur sina dagtyper och eventuell anmärkningstext. storning (lista) fylls med korta avvikelseperioder."""
     helg, afton = set(), set()
     for y in range(fran.year, till.year + 1):
         h, a = helgdagar(y); helg |= h; afton |= a
     dagar = [fran + timedelta(i) for i in range((till - fran).days + 1)]
     vanliga = {k: {d for d in dagar if kategori(d, helg) == k and d not in helg and d not in afton} for k in KAT}
+    korta = korta_avvikelser(turer, set().union(*vanliga.values()), helg)
+    bort = {d for a, b in korta for d in dagar if a <= d <= b}
+    if storning is not None: storning.extend(korta)
+    if bort:
+        vanliga = {k: v - bort for k, v in vanliga.items()}
+        turer = [{**j, 'datum': j['datum'] - bort} for j in turer]
     # Vardagar (mån–tor) före en helgdag eller nyårsafton: SL:s "dag före helgdag", trafikeras ofta som fredagar.
     # (Dagen före julafton räknas inte, julafton har egen trafik.)
     fore = {d for d in vanliga['MF'] if d.weekday() < 4 and (d + timedelta(1) in helg or (d.month, d.day) == (12, 30))}
@@ -323,6 +378,7 @@ def klassa(turer, fran, till):
         for texter, kat in grupper.items():
             anm = ['. '.join(texter) + '.'] if texter else []
             if bok: anm.append(bok.rstrip('.') + '.')
+            if j.get('etikett'): anm.append(j['etikett'])
             ut.append({**j, 'kat': kat, 'anm': anm})
     return ut
 
@@ -428,26 +484,28 @@ class IngenTrafik(Exception):
     pass
 
 
-def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=None, till=None, behall_slut=False):
+def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=None, till=None, behall_slut=False, etikett=None):
     """Turer, hållplatsordning och giltighet för en linje och riktning. fran/till (date) styr perioden, annars räknas den ut."""
     linje = r['route_short_name']
     mode = 'Lokalbana' if r.get('route_desc') in LOKALBANA else TRAFIKSLAG.get(r['route_type'], 'Buss')
-    turer = turer_for(trip_ids, trips, datum, st, operator)
+    turer = turer_for(trip_ids, trips, datum, st, operator, etikett)
     alla = {d for j in turer for d in j['datum'] if d >= idag}
     if not alla: raise IngenTrafik('ingen trafik från idag')
     fast = fran is not None or till is not None
     fran = fran or min(alla)
     till = min(till, max(alla)) if till else max(alla)
-    meddelanden = []
+    meddelanden, tidiga, fran_sl = [], [], False
     # SL:s tidtabellsskifte i december (andra söndagen). Ligger det inom fyra veckor börjar perioden där, även för
     # linjer vars trafik inte ändras, så att giltigheten blir densamma som i SL:s tryckta tidtabeller.
     if not fast:
         sk = next(date(fran.year, 12, d) for d in range(8, 15) if date(fran.year, 12, d).weekday() == 6)
         if fran < sk <= till and (sk - fran).days < 28:
-            fran = sk; meddelanden.append(f'tidtabellsskifte {sk} (SL:s skiftesdag), perioden börjar där')
+            fran = sk; fran_sl = True; meddelanden.append(f'tidtabellsskifte {sk} (SL:s skiftesdag), perioden börjar där')
     # Tidtabellsskifte: gäller nuvarande tidtabell mindre än fyra veckor till visas den kommande, annars slutar perioden vid skiftet.
     for _ in range(3):
         if fast or not (sk := hitta_skifte(turer, fran, till)): break
+        if (sk - fran).days < 28 and fran_sl and behall_slut:
+            meddelanden.append(f'tidtabellsskifte {sk} strax efter skiftesdagen: egen kort period före'); tidiga.append(sk); break
         if (sk - fran).days < 28:
             meddelanden.append(f'tidtabellsskifte {sk}, perioden börjar där'); fran = sk
         elif behall_slut:
@@ -455,13 +513,14 @@ def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran
         else:
             meddelanden.append(f'ny tidtabell från {sk}, perioden slutar dagen före'); till = sk - timedelta(1)
     raa = turer
-    turer = klassa(sla_ihop_varianter(turer, fran, till), fran, till)
+    storning = []
+    turer = klassa(sla_ihop_varianter(turer, fran, till), fran, till, storning)
     if not turer: raise IngenTrafik(f'inga vanliga turer {fran}–{till}')
     ordning = ordna([[k for k, _ in med_forekomst(j['anrop'])] for j in turer])
     op = Counter(); [op.update(j['operator']) for j in turer]; op = op.most_common(1)[0][0]
     dest = skylt_delar(Counter(j['anrop'][0][5] for j in turer).most_common(1)[0][0])[0]
     return dict(linje=linje, mode=mode, turer=turer, ordning=ordning, fran=fran, till=till, operator=op, dest=dest, raa=raa,
-                beskrivning=r.get('route_desc', ''), meddelanden=meddelanden)
+                beskrivning=r.get('route_desc', ''), meddelanden=meddelanden, tidiga=tidiga, storning=storning)
 
 
 def radandelar(turer, ordning, hallplats=False):

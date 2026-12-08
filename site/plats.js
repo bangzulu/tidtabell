@@ -37,7 +37,7 @@ function sokLinjer(q) {
   if (num.length > 1) return [];
   const traff = sok.linjer.filter((l) => {
     const ln = l.linje.toLowerCase();
-    if (num.length && !ln.startsWith(num[0])) return false;
+    if (num.length && !ln.startsWith(num[0]) && !l.alias.some((a) => a.toLowerCase().startsWith(num[0]))) return false;
     if (!ord.every((w) => l.ord.some((o) => o.startsWith(w)))) return false;
     // Bara trafikslag ("buss") räcker inte – då blir det hundratals linjer
     return num.length || ord.some((w) => foldSv(l.alias.join(' ')).split(' ').some((o) => o.startsWith(w)));
@@ -236,8 +236,8 @@ async function hamtaAvgangar(p) {
     box.innerHTML = info + Object.entries(grupper).map(([mode, lista2], gi) => {
       const rader = lista2.slice(0, 12).map((x) => {
         const linje = x.line.designation || String(x.line.id);
-        const finns = index && linjePost(linje);
-        const nr = finns ? `<a class="lbadge" href="${hashFor(linje, '')}">${SR('Linjetidtabell för linje ')}${esc(linje)}</a>` : `<span class="lbadge">${esc(linje)}</span>`;
+        const finns = index && tabellLinje(linje);
+        const nr = finns ? `<a class="lbadge" href="${hashFor(finns, '')}">${SR('Linjetidtabell för linje ')}${esc(linje)}</a>` : `<span class="lbadge">${esc(linje)}</span>`;
         const realtid = !!(x.journey && x.journey.prediction_state);
         const installd = x.state === 'CANCELLED';
         const tid = installd ? `<s aria-hidden="true">${esc(klock(x.scheduled))}</s>${SR(`Avgång ${klock(x.scheduled)} är inställd.`)} <b>Inställd</b>`
@@ -268,8 +268,9 @@ function linjemarken(linjer) {
   return linjer.filter((l) => l.designation && !sedda.has(l.designation) && sedda.add(l.designation)).map((l) => {
     const mode = API_MODE[l.transport_mode] || 'Buss';
     const st = stil(l.designation, mode, l.group_of_lines || l.name || '');
-    return index && linjePost(l.designation)
-      ? `<a class="lbadge" style="${st}" href="${hashFor(l.designation, '')}">${SR('Linje ')}${esc(l.designation)}</a>`
+    const tl = index && tabellLinje(l.designation);
+    return tl
+      ? `<a class="lbadge" style="${st}" href="${hashFor(tl, '')}">${SR('Linje ')}${esc(l.designation)}</a>`
       : `<span class="lbadge" style="${st}">${SR('Linje ')}${esc(l.designation)}</span>`;
   }).join(' ');
 }

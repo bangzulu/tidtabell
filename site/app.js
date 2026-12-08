@@ -275,6 +275,9 @@ function periodval(d, href) {
     }).join('') + '</ul></nav>';
 }
 
+// Linjenummer från realtid/störningar -> linjen i tidtabellerna (27S visas i linje 27:s tabell)
+const tabellLinje = (l) => (linjePost(l) ? l : /S$/i.test(l) && linjePost(l.slice(0, -1)) ? l.slice(0, -1) : null);
+
 /* ---------------- Alla linjer (startsidan) ---------------- */
 // Linjebrickor i nummerordning (1, 2 … 10, 10X …). Tab går in i listan en gång, piltangenterna flyttar mellan brickorna.
 const nrOrdning = (a, b) => (parseInt(a, 10) || 1e9) - (parseInt(b, 10) || 1e9) || a.localeCompare(b, 'sv');

@@ -24,6 +24,9 @@ function textFarg(hex) {
 const stil = (linje, trafikslag, typ) => { const bg = fargFor(linje, trafikslag, typ); return `--mode:${bg};--modetext:${textFarg(bg)}`; };
 const MAN = ['', 'januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 const DAGTYP = [['MF', 'Måndag–fredag'], ['L', 'Lördag'], ['S', 'Söndag och helgdag']];
+// Nattlinjer redovisas per natt (bygget lägger turen på natten mot dagen efter kvällen den startar)
+const NATTYP = [['MF', 'Natt mot måndag–fredag'], ['L', 'Natt mot lördag'], ['S', 'Natt mot söndag och helgdag']];
+const dagtyper = (d) => (d.natt ? NATTYP : DAGTYP);
 const ORDTAL = { 2: 'andra', 3: 'tredje', 4: 'fjärde', 5: 'femte' };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -71,7 +74,7 @@ function huvud(d, h1, band, farg, fore = '') {
   return `<div class="sheet" style="${farg}"><header><div class="top"><span class="ikon" aria-hidden="true">${ikonFor(d.trafikslag)}</span>`
     + `${fore}<h1 tabindex="-1">${h1}</h1></div><p class="mode">${band}</p></header>`;
 }
-function fot(d) { return `<footer><p>Giltig ${giltighet(d.giltig)}</p><p>Linje ${esc(d.linje)}</p></footer></div>`; }
+function fot(d) { return `<footer><p>Giltig ${d.natt ? 'nätterna mot ' : ''}${giltighet(d.giltig)}</p><p>Linje ${esc(d.linje)}</p></footer></div>`; }
 function avvikande(d) {
   return d.allmant.length ? `<section aria-labelledby="avvikande"><h2 id="avvikande">Avvikande trafik</h2>${d.allmant.map((x) => `<p>${esc(x)}</p>`).join('')}</section>` : '';
 }
@@ -121,7 +124,7 @@ function linjetabell(d, lankHpl) {
   };
   const anvAnm = new Set();
   const sektioner = [];
-  DAGTYP.forEach(([kod, dn], di) => {
+  dagtyper(d).forEach(([kod, dn], di) => {
     const turer = sorteraTurer(d.turer.filter((t) => t.d.includes(kod)));
     if (!turer.length) return;
     const nblock = Math.ceil(turer.length / 20), block = [];
@@ -216,7 +219,7 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
   const da = { ...d, anm };
   avg.forEach((a) => { a.k = [...(a.a || []), skyltAnm[a.skylt]].filter(Boolean).sort(); });
   const anvAnm = new Set(avg.flatMap((a) => a.k));
-  const grupper = DAGTYP.map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t), kod]).filter(([, v]) => v.length);
+  const grupper = dagtyper(d).map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t), kod]).filter(([, v]) => v.length);
   if (!grupper.length) return { titel: hpl, html: `<p class="status">Inga avgångar från ${esc(hpl)} med linje ${esc(d.linje)}.</p>` };
   const timmar = [...new Set(avg.map((a) => Math.floor(a.t / 3600)))].sort((a, b) => a - b);
   const rader = timmar.map((h) => {
@@ -340,7 +343,10 @@ function markeraNu() {
   root.querySelectorAll('.nu-sr').forEach((el) => { el.textContent = ''; });
   const nu = new Date(), sek = nu.getHours() * 3600 + nu.getMinutes() * 60;
   const igar = new Date(nu); igar.setDate(igar.getDate() - 1);
-  const kand = [[dagtypFor(igar), sek + 86400], [dagtypFor(nu), sek]];   // nattrafik hör till gårdagens trafikdygn
+  const imorgon = new Date(nu); imorgon.setDate(imorgon.getDate() + 1);
+  // Trafikdygn: nattrafik efter midnatt hör till gårdagen. Nattlinjer: natten mot i dag, annars natten mot i morgon.
+  const natt = !!root.querySelector('.sheet[data-natt]');
+  const kand = natt ? [[dagtypFor(nu), sek + 86400], [dagtypFor(imorgon), sek]] : [[dagtypFor(igar), sek + 86400], [dagtypFor(nu), sek]];
   const klocka = nu.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
   for (const [dag, t] of kand) {
     const avg = [...root.querySelectorAll(`.hpl-tabell td[data-dag="${dag}"] .avg`)].find((a) => Number(a.dataset.t) >= t);
@@ -429,7 +435,9 @@ async function visa() {
     const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
     const byt = await bytRiktning(p, rp, i >= 0 ? d.hpl[i] : null);
     ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</h1></div>', `</h1>${byt}</div>`);
-    ut.querySelector('.sheet').classList.add(res.linje ? 'linjeblad' : 'hplblad');
+    const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
+    if (d.natt) blad.dataset.natt = '';
+    if (d.hanvisning) blad.querySelector('header').insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);
     markeraNu();
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);

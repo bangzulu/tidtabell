@@ -47,6 +47,10 @@ def byten_nara(omr, stopp, punkter, egen, radie=200):
     return sorted(ut, key='TJL'.index)
 
 
+# Linjer som inte går att visa rättvisande ur GTFS (anropsstyrda områden, färjeanslutningar …): tabellen visas med en hänvisning.
+HANVISNING = json.loads((Path(__file__).parent / 'hanvisning.json').read_text(encoding='utf-8')) if (Path(__file__).parent / 'hanvisning.json').exists() else {}
+
+
 def sla_ihop_s(per_linje, routes, trips, st):
     """Snabbvarianter (27S, 28S …) visas i samma tabell som grundlinjen, som i SL:s tryckta tidtabeller.
     Turerna får anmärkningen "27S: stannar inte vid alla hållplatser". Riktningen matchas på ändhållplatserna."""
@@ -118,9 +122,12 @@ def linjedata(L, stopp, punkter=(), plats=None):
         'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'mot': L['dest'],
         'giltig': {'fran': L['fran'].isoformat(), 'till': L['till'].isoformat()},
         'allaRader': alla_rader, 'hpl': hpl, 'skyltar': list(skyltar),
-        'anm': {k: t for t, k in anm.items()}, 'turer': ut_turer,
+        'anm': {k: t for t, k in anm.items()}, 'turer': ut_turer, 'natt': L.get('natt', False),
+        'hanvisning': HANVISNING.get(L['linje']),
         'allmant': ([f'Ändrad trafik {G.fmt_int([list(x) for x in L["storning"]])}. Tiderna i tabellen gäller inte då – sök din resa i SL-appen eller på sl.se.']
-                    if L.get('storning') else []) + [G.ALLMAN],
+                    if L.get('storning') else [])
+                   + (['Tabellen visar trafiken natt för natt. Datum och veckodagar i anmärkningarna avser natten mot den dagen.'] if L.get('natt') else [])
+                   + [G.ALLMAN],
     }
 
 

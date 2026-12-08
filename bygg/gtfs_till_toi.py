@@ -484,11 +484,34 @@ class IngenTrafik(Exception):
     pass
 
 
+def nattlinje(turer):
+    """Nattlinje: minst 80 % av turerna startar 22–05."""
+    forsta = [t for j in turer if (t := j['anrop'][0][2] if j['anrop'][0][2] is not None else j['anrop'][0][1]) is not None]
+    return len(forsta) >= 4 and sum(1 for t in forsta if t % 86400 >= 22 * 3600 or t % 86400 < 5 * 3600) >= 0.8 * len(forsta)
+
+
+def till_natter(turer):
+    """Nattlinjer redovisas per natt, som i SL:s tidtabeller ("Natt mot lördag, söndag och helgdag"): en tur hör till
+    natten mot dagen efter trafikdygnets datum om den startar på kvällen, annars natten mot samma datum. Tiderna räknas
+    från kvällen före, så att 23:30 kommer före 00:30."""
+    ut = []
+    for j in turer:
+        a0 = j['anrop'][0]; t = a0[2] if a0[2] is not None else a0[1]
+        if t >= 12 * 3600:
+            ut.append({**j, 'datum': {d + timedelta(1) for d in j['datum']}})
+        else:
+            flytta = lambda x: None if x is None else x + 86400
+            ut.append({**j, 'anrop': [(a[0], flytta(a[1]), flytta(a[2]), *a[3:]) for a in j['anrop']]})
+    return ut
+
+
 def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran=None, till=None, behall_slut=False, etikett=None):
     """Turer, hållplatsordning och giltighet för en linje och riktning. fran/till (date) styr perioden, annars räknas den ut."""
     linje = r['route_short_name']
     mode = 'Lokalbana' if r.get('route_desc') in LOKALBANA else TRAFIKSLAG.get(r['route_type'], 'Buss')
     turer = turer_for(trip_ids, trips, datum, st, operator, etikett)
+    natt = nattlinje(turer)
+    if natt: turer = till_natter(turer)
     alla = {d for j in turer for d in j['datum'] if d >= idag}
     if not alla: raise IngenTrafik('ingen trafik från idag')
     fast = fran is not None or till is not None
@@ -499,6 +522,7 @@ def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran
     # linjer vars trafik inte ändras, så att giltigheten blir densamma som i SL:s tryckta tidtabeller.
     if not fast:
         sk = next(date(fran.year, 12, d) for d in range(8, 15) if date(fran.year, 12, d).weekday() == 6)
+        if natt: sk += timedelta(1)   # första natten med ny tidtabell är natten mot måndag
         if fran < sk <= till and (sk - fran).days < 28:
             fran = sk; fran_sl = True; meddelanden.append(f'tidtabellsskifte {sk} (SL:s skiftesdag), perioden börjar där')
     # Tidtabellsskifte: gäller nuvarande tidtabell mindre än fyra veckor till visas den kommande, annars slutar perioden vid skiftet.
@@ -520,7 +544,7 @@ def forbered_linje(r, riktning, trip_ids, trips, datum, st, operator, idag, fran
     op = Counter(); [op.update(j['operator']) for j in turer]; op = op.most_common(1)[0][0]
     dest = skylt_delar(Counter(j['anrop'][0][5] for j in turer).most_common(1)[0][0])[0]
     return dict(linje=linje, mode=mode, turer=turer, ordning=ordning, fran=fran, till=till, operator=op, dest=dest, raa=raa,
-                beskrivning=r.get('route_desc', ''), meddelanden=meddelanden, tidiga=tidiga, storning=storning)
+                beskrivning=r.get('route_desc', ''), meddelanden=meddelanden, tidiga=tidiga, storning=storning, natt=natt)
 
 
 def radandelar(turer, ordning, hallplats=False):

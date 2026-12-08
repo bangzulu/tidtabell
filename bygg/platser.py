@@ -127,7 +127,8 @@ def bygg(platser, ut, linjeposter, feed, trips, routes, stopp, linjeindex):
                             for k in t['d']: tider[k].append(c[2] // 60)
                         break
             per_plats[pid][nyckel] = {'linje': d['linje'], 'trafikslag': d['trafikslag'], 'typ': d['typ'], 'r': r,
-                                     'mot': d['mot'], 'hpl': h['id'], 'tider': {k: sorted(v) for k, v in tider.items()}}
+                                     'mot': d['mot'], 'hpl': h['id'], 'tider': {k: sorted(v) for k, v in tider.items()},
+                                     **({'natt': True} if d.get('natt') else {})}
     # Hållplatslägen, linjerna som stannar vid varje läge och områdesgrupp
     linje_av_tur = {t: routes[x['route_id']]['route_short_name'] for t, x in trips.items()}
     lagelinjer = defaultdict(set)

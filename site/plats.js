@@ -165,12 +165,15 @@ function linjerHtml(p) {
 }
 
 const hhmmMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-function nastaAvgang(tider) {
+function nastaAvgang(tider, natt) {
   const nu = new Date(), min = nu.getHours() * 60 + nu.getMinutes();
   const igar = new Date(nu); igar.setDate(igar.getDate() - 1);
-  const sen = (tider[dagtypFor(igar)] || []).find((t) => t >= min + 1440);   // nattrafik från gårdagens trafikdygn
+  const imorgon = new Date(nu); imorgon.setDate(imorgon.getDate() + 1);
+  // Vanliga linjer: nattrafik efter midnatt hör till gårdagens trafikdygn. Nattlinjer: natten mot i dag, sedan natten mot i morgon.
+  const [fore, nuDag] = natt ? [nu, imorgon] : [igar, nu];
+  const sen = (tider[dagtypFor(fore)] || []).find((t) => t >= min + 1440);
   if (sen !== undefined) return { tid: sen, idag: true };
-  const idag = tider[dagtypFor(nu)] || [];
+  const idag = tider[dagtypFor(nuDag)] || [];
   const t = idag.find((x) => x >= min);
   if (t !== undefined) return { tid: t, idag: true };
   return { tid: null, inga: !idag.length };
@@ -181,7 +184,7 @@ function uppdateraNasta() {
   document.querySelectorAll('.platslinjer .nasta').forEach((el) => {
     const l = p.linjer.find((x) => x.linje === el.dataset.linje && String(x.r) === el.dataset.r);
     if (!l || !l.tider) return;
-    const n = nastaAvgang(l.tider);
+    const n = nastaAvgang(l.tider, l.natt);
     el.textContent = n.tid !== null ? `nästa ${hhmmMin(n.tid)}` : n.inga ? 'går inte i dag' : 'inga fler i dag';
     el.classList.toggle('ingen', n.tid === null);
   });

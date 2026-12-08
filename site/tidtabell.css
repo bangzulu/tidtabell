@@ -383,3 +383,6 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
 @media (max-width:760px){
   .top .bytrikt{flex:1 1 100%;margin:8px 0 0;justify-content:center;order:10}
 }
+
+/* Hänvisning för linjer som inte går att visa rättvisande */
+.hanvisning{margin:0;padding:12px 24px;background:#fff6ec;border-left:6px solid #b35900;font-weight:600}

@@ -81,6 +81,25 @@ jobs:
           mv service.ny.json service.json
           rm -f sweden.pbf lan.pbf svc.pbf service.geojsonseq
 
+      # SL:s siter (med stopområden) och stopområdenas typ: ger platserna (Slussen, Odenplan … som en plats var).
+      # Svarar API:t inte används senaste lyckade hämtningen.
+      - name: Cache för SL-siter
+        uses: actions/cache@v4
+        with:
+          path: |
+            sl_siter.json
+            sl_stoppunkter.json
+          key: sl-siter-${{ steps.datum.outputs.datum }}
+          restore-keys: sl-siter-
+
+      - name: Hämta SL:s siter och stopområden
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          curl -fsSL --retry 3 --compressed -o siter.ny.json 'https://transport.integration.sl.se/v1/sites?expand=true' && mv siter.ny.json sl_siter.json
+          curl -fsSL --retry 3 --compressed -o stoppunkter.ny.json 'https://transport.integration.sl.se/v1/stop-points' && mv stoppunkter.ny.json sl_stoppunkter.json
+          ls -la sl_siter.json sl_stoppunkter.json
+
       - name: Gör om till JSON
         run: python bygg/gtfs_data.py sl.zip site/data
 

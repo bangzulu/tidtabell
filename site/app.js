@@ -368,7 +368,7 @@ async function visa() {
   if (!location.hash) { ut.innerHTML = ''; document.title = 'Tidtabeller – SL (prototyp)'; return; }
   if (!h.linje || !index) return;   // t.ex. #resultat från hopplänken: behåll det som visas
   const p = linjePost(h.linje);
-  if (!p) { status(`Hittar ingen linje ${h.linje}.`); return; }
+  if (!p) { felRuta(`Hittar ingen linje ${h.linje}.`); return; }
   const rp = riktningsPost(p, h.riktning);
   $('linje').value = p.linje;
   await fyllRiktning(p.linje, rp.r);
@@ -392,12 +392,12 @@ async function visa() {
     skrollbara();
     const h1 = ut.querySelector('h1'); if (h1) h1.focus();
   } catch (e) {
-    status(`Kunde inte hämta tidtabellen (${e.message}).`);
+    felRuta(`Kunde inte hämta tidtabellen (${e.message}).`);
   }
 }
 
 async function start() {
-  try { index = await hamta('data/linjer.json'); } catch (e) { status('Kunde inte hämta linjelistan.'); startaSok(); window.addEventListener('hashchange', visa); visa(); return; }
+  try { index = await hamta('data/linjer.json'); } catch (e) { felRuta('Kunde inte hämta linjelistan.'); startaSok(); window.addEventListener('hashchange', visa); visa(); return; }
   const grupper = {};
   index.linjer.forEach((l) => { (grupper[l.trafikslag] = grupper[l.trafikslag] || []).push(l); });
   $('linje').innerHTML = '<option value="">Välj linje</option>' + Object.entries(grupper).map(([m, ls]) => `<optgroup label="${esc(m)}">`

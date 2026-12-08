@@ -43,7 +43,7 @@ Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln lig
 
 ## Platssidan och sök
 
-- Platser och alias kommer från [bangzulu/typeahead](https://github.com/bangzulu/typeahead) (`data/places.json`, `data/sl_sites.json`), som `bygg/platser.py` hämtar från GitHub vid bygget. Ange en lokal klon som tredje argument: `python3 bygg/gtfs_data.py sl.zip site/data ../typeahead/data`.
+- En plats är en SL-site (Transport-API `/v1/sites?expand=true`, hämtas i bygget till `sl_siter.json` och `sl_stoppunkter.json`). Överlappande siter slås ihop: varje stopområde får en ägare, stationssiten (id 9000–9999) med flest stopområden, annars den minsta siten. Övriga siters namn blir sökord. Stopområden utan site grupperas som i [bangzulu/typeahead](https://github.com/bangzulu/typeahead), som också ger kommun och vikt till sökindexet.
 - Sökmotorn är typeahead-repots `web/search.js`, kopierad till `site/sok.js` (aliaslistan till `site/sok-alias.json`). Linjer matchas på nummer och på alias från GTFS (`route_long_name`/`route_desc`: Saltsjöbanan, Röda linjen, blåbuss …).
 - Realtidsavgångar (SL Transport-API) och störningar (SL Deviations-API) hämtas i webbläsaren med platsens SL-site-id.
 - Kartan är Leaflet med OpenStreetMap-kartbilder. Service tas ur OpenStreetMap (Geofabriks Sverige-fil, filtrerad med osmium) en gång i veckan i bygget (`bygg/service.py`), eftersom SL inte publicerar serviceutbud som öppen data. Kommandona står i workflowfilen.

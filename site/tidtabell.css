@@ -114,7 +114,9 @@ td{padding:1px 5px}
 .valj input[type=radio]{width:20px;height:20px;margin:0}
 .valj button{font:inherit;font-weight:700;padding:10px 18px;min-height:44px;border:0;border-radius:4px;background:#12151a;color:#fff;cursor:pointer}
 .valj select:focus-visible,.valj input:focus-visible,.valj button:focus-visible,.byt:focus-visible{outline:3px solid #006699;outline-offset:2px}
-.status{max-width:1200px;margin:0 auto;padding:0 24px;min-height:1.4em;font-size:.875rem;color:#4c5157}
+/* Statusraden läses bara upp (synliga fel visas i innehållet) */
+.status{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.fel{max-width:1200px;margin:16px auto;padding:12px 24px;border-left:4px solid #b3261e;background:#fdf1f0}
 .byt{display:inline-block;margin:0 0 0 0;font:inherit;font-size:.875rem;color:#006699;text-decoration:underline;background:none;border:0;padding:6px 0;min-height:24px;cursor:pointer}
 #resultat:focus{outline:none}
 .app-fot{max-width:1200px;margin:0 auto;padding:16px 24px 40px;font-size:.8125rem;color:#4c5157}
@@ -312,3 +314,51 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
 .nu-kol,.nu-rad th{box-shadow:none!important}
 .avg.nu-nasta{padding-left:0;margin-left:0}.avg.nu-nasta::before{display:none}.avg.nu-nasta .m{text-decoration:none}
 }
+
+/* Platssidan: snabbnavigering */
+.platsnav{border-bottom:1px solid var(--rule);background:#f6f7f8}
+.platsnav ul{display:flex;flex-wrap:wrap;gap:0 4px;padding:4px 16px;margin:0}
+.platsnav li{margin:0}
+.platsnav a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#006699;font-weight:600;text-decoration:none}
+.platsnav a:hover{text-decoration:underline}
+.platsnav a:focus-visible{outline:3px solid #006699;outline-offset:-3px}
+.plats-main h2[tabindex="-1"]:focus{outline:none}
+.plats-main h2{scroll-margin-top:8px}
+/* Nästa planerade avgång */
+.nasta{font-size:.8125rem;color:#4c5157;white-space:nowrap}
+.nasta.ingen{font-style:italic}
+/* Realtid */
+.rt{vertical-align:-2px;margin-right:4px;color:#006699}
+.avgtabell td.tid:not(.realtid){font-weight:400}
+.rtforklaring{white-space:nowrap}
+.del{display:block;font-size:.75rem;color:#4c5157}
+/* Lägen: grupper, knappar och koppling till kartan */
+.lagen-block .lagetabell+.lagetabell{margin-top:16px}
+.lagknapp{font:inherit;font-weight:700;min-width:32px;min-height:28px;padding:2px 8px;border:0;border-radius:3px;background:var(--mode);color:var(--modetext,#fff);cursor:pointer}
+.lagknapp:hover{text-decoration:underline}
+.lagknapp:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.lagetabell tr.aktiv>*{background:#e3edf3}
+.lage-ikon span{width:28px;height:28px}
+.lage-ikon.aktiv span{outline:3px solid #c2410c;outline-offset:1px;transform:scale(1.25)}
+.lage-ikon.aktiv{z-index:1000!important}
+.service-ikon{display:inline-flex}
+.service-ikon span{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 3px;box-sizing:border-box;border-radius:4px;background:#fff;color:#12151a;border:2px solid #12151a;font-size:.6875rem;font-weight:700}
+.servicelista li{border:0;padding:0}
+.servknapp{font:inherit;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 8px;border:1px solid #8a8f94;border-radius:4px;background:#fff;color:#12151a;cursor:pointer}
+.servknapp[aria-pressed=true]{background:#12151a;color:#fff;border-color:#12151a}
+.servknapp[aria-pressed=true] .antal{color:#e6e8ea}
+.servknapp:focus-visible{outline:3px solid #006699;outline-offset:2px}
+.avbrott{border-left:4px solid #b35900;background:#fff6ec;padding:8px 12px;margin:0 0 12px}
+.avbrott h3{margin:0 0 4px;font-size:1rem}
+.avbrott ul{margin:0;padding-left:18px}
+/* Störningar */
+.berorda .lbadge{font-size:.8125rem;padding:1px 6px;text-decoration:none}
+.plats-main .berorda a.lbadge{color:var(--modetext,#fff)}
+.kommande{margin-top:12px}
+.kommande summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:#006699}
+.kommande summary:focus-visible{outline:3px solid #006699;outline-offset:2px}
+@media print{.platsnav{display:none}}
+@media (forced-colors:active){.lage-ikon.aktiv span{outline-color:Highlight}.servknapp[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}}
+.marker-cluster,.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:rgba(18,21,26,.25)!important}
+.marker-cluster div{background:#12151a!important;color:#fff!important;font-weight:700}
+.lagetabell td{white-space:normal}

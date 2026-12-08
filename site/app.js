@@ -82,6 +82,25 @@ function anmarkningar(d, nycklar) {
 }
 
 /* ---------------- Linjetidtabell ---------------- */
+// Turerna sorteras på tiden vid den hållplats flest turer stannar vid (för pendeltåg Stockholm City), inte vid
+// turens första hållplats: en tur som börjar längre in på linjen hamnar då där den passerar, som i SL:s tryckta tabeller.
+// Turer som inte stannar där får en uppskattad tid (mediantiden från deras första gemensamma hållplats).
+function sorteraTurer(js) {
+  if (js.length < 2) return js;
+  const n = {}; js.forEach((t) => new Set(t.c.map((c) => c[0])).forEach((i) => { n[i] = (n[i] || 0) + 1; }));
+  const ref = Number(Object.keys(n).reduce((a, b) => (n[b] > n[a] ? b : a)));
+  const diff = {};
+  js.forEach((t) => {
+    const r = t.c.find((c) => c[0] === ref); if (!r) return;
+    t.c.forEach((c) => { (diff[c[0]] = diff[c[0]] || []).push(tidVid(r) - tidVid(c)); });
+  });
+  const tid = (t) => {
+    const r = t.c.find((c) => c[0] === ref); if (r) return tidVid(r);
+    const c = t.c.find((x) => diff[x[0]]); return c ? tidVid(c) + median(diff[c[0]]) : tidVid(t.c[0]);
+  };
+  return js.map((t) => [tid(t), t]).sort((a, b) => a[0] - b[0] || tidVid(a[1].c[0]) - tidVid(b[1].c[0])).map((x) => x[1]);
+}
+
 function linjetabell(d, lankHpl) {
   const mode = d.trafikslag, farg = stil(d.linje, mode, d.typ);
   const namn = (i) => d.hpl[i].namn;
@@ -103,8 +122,7 @@ function linjetabell(d, lankHpl) {
   const anvAnm = new Set();
   const sektioner = [];
   DAGTYP.forEach(([kod, dn], di) => {
-    const turer = d.turer.filter((t) => t.d.includes(kod))
-      .sort((a, b) => tidVid(a.c[0]) - tidVid(b.c[0]) || a.c[0][0] - b.c[0][0]);
+    const turer = sorteraTurer(d.turer.filter((t) => t.d.includes(kod)));
     if (!turer.length) return;
     const nblock = Math.ceil(turer.length / 20), block = [];
     for (let k = 0, bi = 1; k < turer.length; k += 20, bi++) {

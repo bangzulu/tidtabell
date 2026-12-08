@@ -386,3 +386,11 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
 
 /* Hänvisning för linjer som inte går att visa rättvisande */
 .hanvisning{margin:0;padding:12px 24px;background:#fff6ec;border-left:6px solid #b35900;font-weight:600}
+
+/* Byt riktning: liten knapp under rubrikbandet */
+.bytrad{padding:10px 24px 0}
+.bytrad .bytrikt{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 12px;border:2px solid #006699;border-radius:4px;
+  color:#006699;background:#fff;font-size:.875rem;font-weight:700;text-decoration:none;white-space:nowrap}
+.bytrad .bytrikt:hover{background:#006699;color:#fff}
+.bytrad .bytrikt:focus-visible{outline:3px solid #006699;outline-offset:2px}
+@media print{.bytrad{display:none}}

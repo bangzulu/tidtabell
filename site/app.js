@@ -434,10 +434,10 @@ async function visa() {
     const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
     const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
     const byt = await bytRiktning(p, rp, i >= 0 ? d.hpl[i] : null);
-    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</h1></div>', `</h1>${byt}</div>`);
+    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header>${byt ? `<div class="bytrad">${byt}</div>` : ''}`);
     const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
     if (d.natt) blad.dataset.natt = '';
-    if (d.hanvisning) blad.querySelector('header').insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);
+    if (d.hanvisning) (blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);
     markeraNu();
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);

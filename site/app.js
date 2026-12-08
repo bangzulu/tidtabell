@@ -3,10 +3,10 @@
    Markup och CSS är desamma som i tidtabell_v8.py (WCAG-granskade). */
 
 // SL:s linjefärger. Textfärgen (vit/svart) väljs efter kontrast, så att badges och band klarar 4,5:1.
-const FARG = { Buss: '#12151a', 'Pendelbåt': '#00a0d6', 'Båt': '#00a0d6', Tunnelbana: '#0071b9', 'Pendeltåg': '#ec619f', 'Spårvagn': '#7b868c', Lokalbana: '#7b868c' };
+const FARG = { Buss: '#12151a', 'Pendelbåt': '#00a0d6', 'Båt': '#00a0d6', Tunnelbana: '#0071b9', 'Pendeltåg': '#ec619f', 'Spårvagn': '#66727a', Lokalbana: '#66727a' };
 const LINJEFARG = [
   [/röd/, '#d71d24'], [/grön/, '#148541'], [/blå linje/, '#0071b9'], [/roslagsbanan/, '#8f509d'], [/saltsjöbanan/, '#00a0a0'],
-  [/tvärbanan/, '#e07b00'], [/lidingöbanan/, '#b0632f'], [/nockebybanan/, '#6f7c83'], [/spårväg city/, '#7b868c'],
+  [/tvärbanan/, '#e07b00'], [/lidingöbanan/, '#9c5426'], [/nockebybanan/, '#5e6a71'], [/spårväg city/, '#66727a'],
 ];
 const TBANA = { 10: 'blå linje', 11: 'blå linje', 13: 'röd', 14: 'röd', 17: 'grön', 18: 'grön', 19: 'grön' };
 function fargFor(linje, trafikslag, typ = '') {
@@ -257,6 +257,29 @@ function periodval(d, href) {
     }).join('') + '</ul></nav>';
 }
 
+/* ---------------- Alla linjer (startsidan) ---------------- */
+// Linjebrickor i nummerordning (1, 2 … 10, 10X …). Tab går in i listan en gång, piltangenterna flyttar mellan brickorna.
+const nrOrdning = (a, b) => (parseInt(a, 10) || 1e9) - (parseInt(b, 10) || 1e9) || a.localeCompare(b, 'sv');
+function allaLinjer() {
+  if (!index) return '';
+  const linjer = [...index.linjer].sort((a, b) => nrOrdning(a.linje, b.linje));
+  return `<section class="alla-linjer" aria-labelledby="alla-rubrik"><h2 id="alla-rubrik">Alla linjer</h2>`
+    + '<p class="hjalp" id="alla-hjalp">Välj en linje för att se linjetidtabellen. Med tangentbordet: piltangenterna flyttar mellan linjerna.</p>'
+    + `<ul class="plain brickor" aria-describedby="alla-hjalp">${linjer.map((l, i) => `<li><a class="bricka" href="#linje=${encodeURIComponent(l.linje)}"`
+      + ` style="${stil(l.linje, l.trafikslag, l.typ)}" tabindex="${i ? -1 : 0}">${SR(`${l.trafikslag} linje `)}${esc(l.linje)}</a></li>`).join('')}</ul></section>`;
+}
+document.addEventListener('keydown', (e) => {
+  const a = e.target.closest && e.target.closest('.brickor .bricka'); if (!a) return;
+  const alla = [...document.querySelectorAll('.brickor .bricka')], i = alla.indexOf(a);
+  // Antal brickor per rad räknas fram ur layouten, så att pil upp/ner går rakt upp/ner
+  const perRad = alla.findIndex((x) => x.offsetTop !== alla[0].offsetTop);
+  const steg = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRad > 0 ? perRad : 1, ArrowUp: perRad > 0 ? -perRad : -1 }[e.key];
+  let j = steg !== undefined ? Math.min(alla.length - 1, Math.max(0, i + steg)) : e.key === 'Home' ? 0 : e.key === 'End' ? alla.length - 1 : -1;
+  if (j < 0) return;
+  e.preventDefault();
+  a.tabIndex = -1; alla[j].tabIndex = 0; alla[j].focus();
+});
+
 /* ---------------- Byt riktning ---------------- */
 // Linjetabell -> andra riktningens linjetabell. Hållplatstabell -> samma hållplats (samma id, plats eller namn) i andra riktningen.
 async function bytRiktning(p, rp, hpl) {
@@ -365,7 +388,7 @@ async function fyllHpl(p, r, valdId) {
 async function visa() {
   const h = lasHash(), ut = $('resultat');
   if (h.plats) return visaPlats(h.plats);
-  if (!location.hash) { ut.innerHTML = ''; document.title = 'Tidtabeller – SL (prototyp)'; return; }
+  if (!location.hash) { ut.innerHTML = allaLinjer(); document.title = 'Tidtabeller – SL (prototyp)'; return; }
   if (!h.linje || !index) return;   // t.ex. #resultat från hopplänken: behåll det som visas
   const p = linjePost(h.linje);
   if (!p) { felRuta(`Hittar ingen linje ${h.linje}.`); return; }

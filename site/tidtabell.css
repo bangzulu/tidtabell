@@ -362,3 +362,24 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
 .marker-cluster,.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:rgba(18,21,26,.25)!important}
 .marker-cluster div{background:#12151a!important;color:#fff!important;font-weight:700}
 .lagetabell td{white-space:normal}
+
+/* Startsidan: alla linjer som brickor */
+.alla-linjer{max-width:1200px;margin:16px auto;padding:0 24px}
+.alla-linjer h2{font-size:1.25rem;margin:8px 0 4px}
+.brickor{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.brickor li{margin:0}
+.bricka{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:36px;padding:0 8px;box-sizing:border-box;border-radius:4px;
+  background:var(--mode);color:var(--modetext,#fff);font-weight:700;font-size:1rem;text-decoration:none;transition:transform .12s ease,box-shadow .12s ease}
+.bricka:hover,.bricka:focus-visible{transform:scale(1.18);box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative;z-index:1}
+.bricka:focus-visible{outline:3px solid #006699;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.bricka{transition:none}}
+@media (forced-colors:active){.bricka{border:2px solid LinkText}}
+
+/* Rubriken överst leder till startsidan */
+.app-head a.hem{color:#fff;text-decoration:none;display:inline-block;padding:4px 0}
+.app-head a.hem:hover{text-decoration:underline;text-underline-offset:3px}
+.app-head a.hem:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Byt riktning: egen rad under rubriken i mobil */
+@media (max-width:760px){
+  .top .bytrikt{flex:1 1 100%;margin:8px 0 0;justify-content:center;order:10}
+}

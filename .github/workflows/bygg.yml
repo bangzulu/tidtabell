@@ -89,7 +89,7 @@ jobs:
           path: |
             sl_siter.json
             sl_stoppunkter.json
-          key: sl-siter-${{ steps.datum.outputs.datum }}
+          key: sl-siter-${{ steps.datum.outputs.idag }}
           restore-keys: sl-siter-
 
       - name: Hämta SL:s siter och stopområden

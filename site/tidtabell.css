@@ -393,4 +393,34 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
   color:#006699;background:#fff;font-size:.875rem;font-weight:700;text-decoration:none;white-space:nowrap}
 .bytrad .bytrikt:hover{background:#006699;color:#fff}
 .bytrad .bytrikt:focus-visible{outline:3px solid #006699;outline-offset:2px}
-@media print{.bytrad{display:none}}
+
+
+/* Skriv ut-knappen bredvid Byt riktning */
+.bytrad{display:flex;flex-wrap:wrap;gap:8px}
+.bytrad .skrivut{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 12px;border:2px solid #006699;border-radius:4px;
+  color:#006699;background:#fff;font:inherit;font-size:.875rem;font-weight:700;cursor:pointer}
+.bytrad .skrivut:hover{background:#006699;color:#fff}
+.bytrad .skrivut:focus-visible{outline:3px solid #006699;outline-offset:2px}
+/* Utskrift: sidbrytningar per dagtyp, tabeller delas inte mitt i */
+@page hplblad{size:A4 portrait;margin:10mm 10mm 14mm}
+@media print{
+.bytrad,.anm-hjalp{display:none!important}
+.sheet.hplblad{page:hplblad}
+.linjeblad section.day{break-before:page}
+.dayband{break-after:avoid}
+.linjeblad .block{break-inside:avoid;page-break-inside:avoid}
+.overdel,.info section,.anmval{break-inside:avoid}
+tr{break-inside:avoid}
+thead{display:table-header-group}
+.hpl-tabell .dayband,#tider-rubrik{break-after:avoid}
+}
+
+/* Utskrift: dagtypen upprepas överst på block som kan hamna på en ny sida; hållplatstabellen ryms på en sida */
+.blockdag{display:none}
+@media print{
+.linjeblad .block+.block .blockdag{display:block;margin:0 0 2px;font-size:9px;font-weight:700;color:#4c5157}
+.hplblad .hpl-tabell th,.hplblad .hpl-tabell td{padding-top:1px!important;padding-bottom:1px!important;line-height:1.25}
+.hplblad .linjediagram.restid{padding-top:70px!important}
+.hplblad .info{padding-top:4px!important;padding-bottom:4px!important}
+.hplblad .info p{margin:2px 0}
+}

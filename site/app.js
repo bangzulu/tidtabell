@@ -147,7 +147,7 @@ function linjetabell(d, lankHpl) {
       }
       const cid = `dag${di + 1}-b${bi}`;
       const cap = `${mode} linje ${esc(d.linje)} ${esc(rubrik)}. ${dn}: turer som startar ${hhmm(tidVid(js[0].c[0]))} till och med ${hhmm(tidVid(js[js.length - 1].c[0]))}.${nblock > 1 ? ` Del ${bi} av ${nblock}.` : ''}`;
-      block.push(`<div class="block" role="region" tabindex="0" aria-labelledby="${cid}"><table data-dag="${kod}"><caption id="${cid}" class="sr-only">${cap}</caption>`
+      block.push(`<div class="block" role="region" tabindex="0" aria-labelledby="${cid}"><p class="blockdag" aria-hidden="true">${dn}, forts.</p><table data-dag="${kod}"><caption id="${cid}" class="sr-only">${cap}</caption>`
         + `<thead><tr><th>${SR('Hållplats')}</th>${js.map((t) => `<th data-t="${tidVid(t.c[0])}"${t.a ? ` data-anm="${t.a.join('')}"` : ''}><span class="sr-only nu-sr"></span>${SR(turRubrik(t))}<span class="sr-only avm-sr"></span></th>`).join('')}</tr></thead><tbody>${trs.join('')}</tbody></table></div>`);
     }
     sektioner.push(`<section class="day" aria-labelledby="dag${di + 1}"><h2 class="dayband" id="dag${di + 1}">${dn}</h2>`
@@ -366,6 +366,8 @@ function markeraNu() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') markeraNu(); }, 30000);
 
+document.addEventListener('click', (e) => { if (e.target.closest('.skrivut')) window.print(); });
+
 /* ---------------- Anmärkningar av/på ---------------- */
 // Avmarkerade anmärkningar tonar ned turerna. Hållplatstabellens avgångar tas bort ur uppläsningen,
 // linjetabellens turer får "avmarkerad" i kolumnrubriken.
@@ -434,7 +436,7 @@ async function visa() {
     const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
     const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
     const byt = await bytRiktning(p, rp, i >= 0 ? d.hpl[i] : null);
-    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header>${byt ? `<div class="bytrad">${byt}</div>` : ''}`);
+    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header><div class="bytrad">${byt}<button type="button" class="skrivut"><span aria-hidden="true">⎙</span> Skriv ut</button></div>`);
     const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
     if (d.natt) blad.dataset.natt = '';
     if (d.hanvisning) (blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);

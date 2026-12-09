@@ -260,8 +260,8 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
     html: huvud(d, d.hpl[i].plats ? `<a class="platslank" href="#plats=${esc(d.hpl[i].plats)}">${SR('Hållplats ')}${esc(hpl)}${SR(' – alla linjer och avgångar från platsen')}</a>` : `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
       `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
-      `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`)
-      + `<p class="undertitel" aria-hidden="true">Avgångar mot ${esc(mot)}</p><main>${restidHtml}<div class="info"><section class="linjedest" aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
+      `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`).replace('</h1></div>', `</h1><p class="undertitel" aria-hidden="true">Avgångar mot ${esc(mot)}</p></div>`)
+      + `<main>${restidHtml}<div class="info"><section class="linjedest" aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
   };
 }

@@ -440,13 +440,16 @@ tr.anm td{font-style:italic}
 .linjeblad .linjediagram .namn{font-size:10.5px}
 /* Hållplatstabell: inget band; "Avgångar mot …" direkt under hållplatsnamnet */
 .hplblad .mode{display:none}
-.hplblad .undertitel{display:block;margin:0;padding:0 16px 8px 110px;background:var(--dark,#2d3237);color:#fff;font-weight:700;font-size:13px}
-.hplblad div.top{padding-bottom:2px}
+.hplblad div.top{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:12px;align-items:center}
+.hplblad div.top .ikon{grid-column:1;grid-row:1}
+.hplblad div.top .nr{grid-column:2;grid-row:1}
+.hplblad div.top h1{grid-column:3;grid-row:1;margin:0}
+.hplblad .undertitel{display:block;grid-column:3;grid-row:2;margin:2px 0 0;color:#fff;font-weight:700;font-size:13px}
 /* Restiden: rubriken mindre och under linjen */
 .hplblad .restid-sek{display:flex;flex-direction:column;padding-top:4px}
 .hplblad .restid-sek h2{order:2;font-size:10px;padding:0 16px;margin-top:2px}
 .hplblad .restid-sek .diagram-scroll{order:1}
-.hplblad .linjediagram.restid{padding-top:74px!important;padding-bottom:20px!important}
+.hplblad .linjediagram.restid{padding-top:112px!important;padding-bottom:20px!important}
 /* Ingen förklaring av linjer och destinationer; övriga rutor på samma rad */
 .hplblad .linjedest{display:none}
 .hplblad .info{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column}

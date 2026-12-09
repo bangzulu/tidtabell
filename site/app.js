@@ -230,23 +230,43 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
   const grupper = dagtyper(d).map(([kod, dn]) => [dn, avg.filter((a) => a.d.includes(kod)).sort((a, b) => a.t - b.t), kod]).filter(([, v]) => v.length);
   if (!grupper.length) return { titel: hpl, html: `<p class="status">Inga avgångar från ${esc(hpl)} med linje ${esc(d.linje)}.</p>` };
   const timmar = [...new Set(avg.map((a) => Math.floor(a.t / 3600)))].sort((a, b) => a - b);
-  const rader = timmar.map((h) => {
-    const hh = String(h % 24).padStart(2, '0');
-    const celler = grupper.map(([, lista, kod]) => {
-      const deps = lista.filter((a) => Math.floor(a.t / 3600) === h);
-      if (!deps.length) return `<td data-dag="${kod}">${SR('Inga avgångar')}</td>`;
-      return `<td data-dag="${kod}">` + deps.map((a) => {
-        const mm = String(Math.floor(a.t / 60) % 60).padStart(2, '0');
-        const syn = `<span class="m">${mm}</span>` + (a.k.length ? `<sup>${a.k.join('')}</sup>` : '');
-        const tal = `${hh}:${mm}` + a.k.map((k) => `, anmärkning ${k}: ${anmText(da, k)}`).join('') + '.';
-        return `<span class="avg" data-t="${a.t}"${a.k.length ? ` data-anm="${a.k.join('')}"` : ''}><span class="sr-only nu-sr"></span><span aria-hidden="true">${syn}</span>${SR(tal)}</span>`;
-      }).join(' ') + '</td>';
+  // En avgång: minuttal + anmärkningsbokstav synligt, hela tiden och anmärkningen uppläst
+  const avgang = (a, hh) => {
+    const mm = String(Math.floor(a.t / 60) % 60).padStart(2, '0');
+    const syn = `<span class="m">${mm}</span>` + (a.k.length ? `<sup>${a.k.join('')}</sup>` : '');
+    const tal = `${hh}:${mm}` + a.k.map((k) => `, anmärkning ${k}: ${anmText(da, k)}`).join('') + '.';
+    return `<span class="avg" data-t="${a.t}"${a.k.length ? ` data-anm="${a.k.join('')}"` : ''}><span class="sr-only nu-sr"></span><span aria-hidden="true">${syn}</span>${SR(tal)}</span>`;
+  };
+  const cell = (lista, kod, h, hh) => {
+    const deps = lista.filter((a) => Math.floor(a.t / 3600) === h);
+    return deps.length ? `<td data-dag="${kod}">${deps.map((a) => avgang(a, hh)).join(' ')}</td>` : `<td data-dag="${kod}">${SR('Inga avgångar')}</td>`;
+  };
+  const timRubrik = (hh) => `<th scope="row"><span aria-hidden="true">${hh}</span>${SR('Klockan ' + hh)}</th>`;
+  let tabell;
+  if (tabellstil() === 'klassisk') {
+    // Som SL:s tryckta stolptidtabeller: en tabell per dagtyp, alla timmar från första till sista, inga rutnät
+    const alla = []; for (let h = timmar[0]; h <= timmar[timmar.length - 1]; h++) alla.push(h);
+    const block = grupper.map(([dn, lista, kod]) => {
+      const rader = alla.map((h) => { const hh = String(h % 24).padStart(2, '0'); return `<tr>${timRubrik(hh)}${cell(lista, kod, h, hh)}</tr>`; }).join('');
+      return `<div class="dagblock dag-${kod}"><h3 class="dagrubrik" id="dr-${kod}">${dn}</h3><table class="hpl-tabell klassisk" aria-labelledby="dr-${kod}">`
+        + `<caption class="sr-only">Avgångar från ${esc(hpl)} mot ${esc(mot)}, linje ${esc(d.linje)}, ${dn.toLowerCase()}, per timme.</caption><tbody>${rader}</tbody></table></div>`;
     }).join('');
-    return `<tr><th scope="row"><span aria-hidden="true">${hh}</span>${SR('Klockan ' + hh)}</th>${celler}</tr>`;
-  }).join('');
-  const caption = `Avgångar från ${esc(hpl)} mot ${esc(mot)}, linje ${esc(d.linje)}, per timme och dagtyp.`;
-  const tabell = `<div class="block" role="region" tabindex="0" aria-labelledby="hpl-cap"><table class="hpl-tabell"><caption id="hpl-cap" class="sr-only">${caption}</caption>`
-    + `<thead><tr><th scope="col" class="tim">Tim</th>${grupper.map(([dn]) => `<th scope="col">${dn}</th>`).join('')}</tr></thead><tbody>${rader}</tbody></table></div>`;
+    // Linjens hållplatser i ordning, den här markerad (som "Zon"-spalten i de tryckta tabellerna)
+    const sedda = new Set();
+    const lista = d.hpl.map((h, k) => [h, k]).filter(([h]) => !sedda.has(h.namn) && sedda.add(h.namn)).map(([h, k]) => (k === i
+      ? `<li class="har" aria-current="location">${esc(h.namn)}</li>`
+      : `<li>${h.avg ? `<a href="${lankHpl(k)}">${esc(h.namn)}</a>` : esc(h.namn)}</li>`)).join('');
+    tabell = `<div class="klassisk-grid"><nav class="hpl-lista" aria-label="Hållplatser på linje ${esc(d.linje)}"><ol class="plain">${lista}</ol></nav>`
+      + `<div class="block dagblock-grid" role="region" tabindex="0" aria-label="Avgångar per timme">${block}</div></div>`;
+  } else {
+    const rader = timmar.map((h) => {
+      const hh = String(h % 24).padStart(2, '0');
+      return `<tr>${timRubrik(hh)}${grupper.map(([, lista, kod]) => cell(lista, kod, h, hh)).join('')}</tr>`;
+    }).join('');
+    const caption = `Avgångar från ${esc(hpl)} mot ${esc(mot)}, linje ${esc(d.linje)}, per timme och dagtyp.`;
+    tabell = `<div class="block" role="region" tabindex="0" aria-labelledby="hpl-cap"><table class="hpl-tabell"><caption id="hpl-cap" class="sr-only">${caption}</caption>`
+      + `<thead><tr><th scope="col" class="tim">Tim</th>${grupper.map(([dn]) => `<th scope="col">${dn}</th>`).join('')}</tr></thead><tbody>${rader}</tbody></table></div>`;
+  }
   // Restid som tidslinje: medianen syns, spannet läses upp
   const minuter = (a, b) => (a === b ? `${a} minut${a !== 1 ? 'er' : ''}` : `${a} till ${b} minuter`);
   const foljande = d.hpl.map((h, k) => k).filter((k) => k > i && restider.has(k));
@@ -270,7 +290,8 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
       `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
       `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`).replace('</h1></div>', `</h1><p class="undertitel" aria-hidden="true">Avgångar mot ${esc(mot)}</p></div>`)
       + `<main>${restidHtml}<div class="info"><section class="linjedest" aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
-      + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day" aria-labelledby="tider-rubrik"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${tabell}</section></main>` + fot(d),
+      + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day${tabellstil() === 'klassisk' ? ' klassisk' : ''}" aria-labelledby="tider-rubrik">`
+      + `<div class="tider-huvud"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${stilval()}</div>${tabell}</section></main>` + fot(d),
   };
 }
 
@@ -310,6 +331,20 @@ document.addEventListener('keydown', (e) => {
   if (j < 0) return;
   e.preventDefault();
   a.tabIndex = -1; alla[j].tabIndex = 0; alla[j].focus();
+});
+
+/* ---------------- Hållplatstabellens utseende ---------------- */
+// Klassisk (som SL:s tryckta stolptidtabeller, en tabell per dagtyp) eller kompakt (dagtyperna som kolumner). Valet sparas.
+function tabellstil() { try { return localStorage.getItem('tabellstil') || 'klassisk'; } catch (e) { return 'klassisk'; } }
+function stilval() {
+  const s = tabellstil();
+  return `<div class="stilval" role="group" aria-label="Tabellens utseende">${[['klassisk', 'Klassisk'], ['kompakt', 'Kompakt']]
+    .map(([v, t]) => `<button type="button" data-stil="${v}" aria-pressed="${s === v}">${t}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.stilval [data-stil]'); if (!b) return;
+  try { localStorage.setItem('tabellstil', b.dataset.stil); } catch (err) { /* sparas inte */ }
+  visa().then(() => { const k = document.querySelector(`.stilval [data-stil="${b.dataset.stil}"]`); if (k) k.focus(); });
 });
 
 /* ---------------- Byt riktning ---------------- */

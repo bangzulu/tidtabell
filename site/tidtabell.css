@@ -461,3 +461,54 @@ tr.anm td{font-style:italic}
 .hanvisning b{font-weight:800}
 /* Korta hållplatsnamn (Eke, Lo) ska ändå ge en klickyta på minst 24 × 24 px */
 @media screen{.linjediagram a.namn{min-width:24px;min-height:24px;display:inline-flex;align-items:flex-end}}
+
+/* Hållplatstabell: val av utseende */
+.tider-huvud{display:flex;align-items:stretch;justify-content:space-between;background:var(--dark)}
+.tider-huvud .dayband{flex:1}
+.stilval{display:flex;gap:4px;padding:4px 16px 4px 0;align-items:center}
+.stilval button{font:inherit;font-size:.8125rem;font-weight:700;min-height:28px;padding:2px 10px;border:1px solid #fff;border-radius:3px;background:transparent;color:#fff;cursor:pointer}
+.stilval button[aria-pressed=true]{background:#fff;color:var(--dark)}
+.stilval button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* Klassisk: som SL:s tryckta stolptidtabeller */
+.klassisk-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 32px;padding:16px 24px 8px}
+.hpl-lista ol{margin:0;padding:0;font-size:.8125rem;line-height:24px}
+.hpl-lista li{padding:0 6px;margin:0}
+.hpl-lista li.har{background:#e4e6e8;font-weight:700}
+.hpl-lista a{color:inherit;text-decoration:none;display:block;min-height:24px;line-height:24px}
+.hpl-lista li.har{line-height:24px}
+.hpl-lista a:hover{text-decoration:underline}
+.hpl-lista a:focus-visible{outline:2px solid #006699;outline-offset:1px}
+.dagblock-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px;margin:0!important;padding:0!important;align-content:start}
+.dagblock.dag-MF{grid-column:1/-1}
+.dagrubrik{font-size:1.25rem;font-weight:700;margin:0 0 4px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.hpl-tabell.klassisk{min-width:0;width:100%;table-layout:auto;border-collapse:collapse}
+.hpl-tabell.klassisk tbody th{width:2.2em;background:none;text-align:left;font-weight:700;font-size:1rem;padding:1px 10px 1px 0!important;border-right:1px solid var(--ink)}
+.hpl-tabell.klassisk td{border:0;padding:1px 0 1px 12px!important;white-space:normal;font-size:1rem;width:auto}
+.hpl-tabell.klassisk tbody tr,.hpl-tabell.klassisk tbody tr:nth-child(odd),.hpl-tabell.klassisk tbody tr>*{background:none}
+.hpl-tabell.klassisk .avg{display:inline-block;min-width:2.6em}
+.hpl-tabell.klassisk sup{font-size:.7em;vertical-align:-.15em;margin-left:1px}
+.hpl-tabell.klassisk tr.nu-rad th{box-shadow:inset -4px 0 0 var(--nu)}
+@media (max-width:760px){
+  .klassisk-grid{grid-template-columns:1fr;padding:12px 16px}
+  .hpl-lista{display:none}
+  .dagblock-grid{grid-template-columns:1fr}
+}
+@media print{
+  .stilval{display:none}
+  .klassisk-grid{grid-template-columns:150px minmax(0,1fr);padding:6px 16px;gap:0 20px}
+  .hpl-lista ol{font-size:8.5px;line-height:1.35}
+  .dagrubrik{font-size:13px;padding-bottom:2px;margin-bottom:2px}
+  .hpl-tabell.klassisk tbody th,.hpl-tabell.klassisk td{font-size:10.5px;line-height:1.2}
+  .dagblock-grid{gap:10px 24px}
+  .dagblock{break-inside:avoid}
+}
+@media print{
+  .hplblad nav.hpl-lista{display:block!important}
+  .hpl-lista a,.hpl-lista li.har{line-height:1.35;min-height:0}
+  .hpl-tabell.klassisk .avg{min-width:2.4em}
+}
+.hpl-tabell.klassisk td{font-weight:400}
+.hpl-tabell.klassisk .avg{margin:0 6px 0 0}
+.hpl-tabell.klassisk .avg .m{font-size:1rem;font-weight:400}
+@media print{.hpl-tabell.klassisk .avg .m{font-size:10.5px}.hpl-tabell.klassisk sup{font-size:7px}}

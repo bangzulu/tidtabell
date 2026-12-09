@@ -154,10 +154,8 @@ function linjerHtml(p) {
   const delar = Object.entries(grupper).map(([mode, linjer]) => `<div class="lgrupp"><h3>${esc(mode)}</h3><ul class="plain linjelista">`
     + Object.values(linjer).map((rikt) => {
       const l = rikt[0];
-      const t = typAv(l.typ).replace(/^tunnelbanans (\S+) linje$/i, (_, f) => f[0].toUpperCase() + f.slice(1) + ' linjen');
-      const typ = t && t.toLowerCase() !== mode.toLowerCase() ? `<span class="typ">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : '';
       return `<li style="${stil(l.linje, mode, l.typ)}"><a class="lbadge" href="${hashFor(l.linje, l.r)}">${SR(`Linjetidtabell för ${mode.toLowerCase()} linje `)}${esc(l.linje)}</a>`
-        + `<div>${typ}<ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}"><span class="pil" aria-hidden="true">→</span>${SR(`Avgångar med linje ${esc(x.linje)} mot `)}${esc(x.mot)}</a>`
+        + `<div><ul class="plain rikt">` + rikt.map((x) => `<li><a href="${hashFor(x.linje, x.r, x.hpl)}"><span class="pil" aria-hidden="true">→</span>${SR(`Avgångar med linje ${esc(x.linje)} mot `)}${esc(x.mot)}</a>`
           + ` <span class="nasta" data-linje="${esc(x.linje)}" data-r="${esc(x.r)}"></span></li>`).join('') + '</ul></div></li>';
     }).join('') + '</ul></div>').join('');
   return `<section class="platslinjer" aria-labelledby="li-rubrik"><h2 id="li-rubrik" tabindex="-1">Linjer från ${esc(p.namn)}</h2>`

@@ -459,3 +459,5 @@ tr.anm td{font-style:italic}
 /* Endast av-/påstigning och hållplatser som bara vissa turer trafikerar */
 .bara,.vissa{font-weight:700;margin-left:3px}
 .hanvisning b{font-weight:800}
+/* Korta hållplatsnamn (Eke, Lo) ska ändå ge en klickyta på minst 24 × 24 px */
+@media screen{.linjediagram a.namn{min-width:24px;min-height:24px;display:inline-flex;align-items:flex-end}}

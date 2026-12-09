@@ -526,3 +526,11 @@ tr.anm td{font-style:italic}
 .hpl-lista .rmin{text-align:right;padding-right:8px;color:var(--muted);font-variant-numeric:tabular-nums}
 .hpl-lista li.har .rmin{color:inherit}
 @media print{.tider-huvud.tunn{margin:8px 16px 0}.hpl-lista-rubrik{font-size:8px}}
+
+/* Utskrift av klassisk hållplatstabell: skalas så att den ryms på en A4 (skalan räknas fram i app.js) */
+@media print{
+  .sheet.hplblad{zoom:var(--tryckskala,1)}
+  .sheet[data-tryck-lista=efter] .hpl-lista li.fore,
+  .sheet[data-tryck-lista=rader] .hpl-lista li.fore,
+  .sheet[data-tryck-lista=rader] .hpl-lista li.ejrad{display:none}
+}

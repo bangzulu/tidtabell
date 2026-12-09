@@ -242,10 +242,10 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
     return deps.length ? `<td data-dag="${kod}">${deps.map((a) => avgang(a, hh)).join(' ')}</td>` : `<td data-dag="${kod}">${SR('Inga avgångar')}</td>`;
   };
   const timRubrik = (hh) => `<th scope="row"><span aria-hidden="true">${hh}</span>${SR('Klockan ' + hh)}</th>`;
-  let tabell;
+  const alla = []; for (let h = timmar[0]; h <= timmar[timmar.length - 1]; h++) alla.push(h);
+  let tabell, tryck = null;
   if (tabellstil() === 'klassisk') {
     // Som SL:s tryckta stolptidtabeller: en tabell per dagtyp, alla timmar från första till sista, inga rutnät
-    const alla = []; for (let h = timmar[0]; h <= timmar[timmar.length - 1]; h++) alla.push(h);
     const block = grupper.map(([dn, lista, kod]) => {
       const rader = alla.map((h) => { const hh = String(h % 24).padStart(2, '0'); return `<tr>${timRubrik(hh)}${cell(lista, kod, h, hh)}</tr>`; }).join('');
       return `<div class="dagblock dag-${kod}"><h3 class="dagrubrik" id="dr-${kod}">${dn}</h3><table class="hpl-tabell klassisk" aria-labelledby="dr-${kod}">`
@@ -275,8 +275,17 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
       const min = r ? Math.floor(median(r) + 0.5) : '';
       const tal = r ? SR(', ' + minuter(Math.min(...r), Math.max(...r))) : '';
       const namn = k === i ? `${esc(h.namn)}${SR(', här')}` : h.avg ? `<a href="${lankHpl(k)}">${esc(h.namn)}${tal}</a>` : `${esc(h.namn)}${tal}`;
-      return `<li${k === i ? ' class="har" aria-current="location"' : ''}><span class="rmin" aria-hidden="true">${min}</span><span class="rnamn">${namn}</span></li>`;
+      const cls = k === i ? 'har' : `${k < i ? 'fore' : ''}${h.rad ? '' : ' ejrad'}`.trim();
+      return `<li${cls ? ` class="${cls}"` : ''}${k === i ? ' aria-current="location"' : ''}><span class="rmin" aria-hidden="true">${min}</span><span class="rnamn">${namn}</span></li>`;
     }).join('');
+    // Utskrift: långa hållplatslistor kortas, först till hållplatserna härifrån, sedan till tabellhållplatserna.
+    const unika = [...sedda];
+    const iNamn = unika.indexOf(d.hpl[i].namn);
+    const efter = d.hpl.filter((h, k) => k >= i).map((h) => h.namn).filter((n, k2, a) => a.indexOf(n) === k2);
+    let listRader = unika.length, listLage = '';
+    if (listRader > 46) { listLage = 'efter'; listRader = efter.length; }
+    if (listRader > 46) { listLage = 'rader'; listRader = 1 + d.hpl.filter((h, k) => k > i && h.rad).length; }
+    tryck = { lista: listLage };
     tabell = tabell.replace('${HPL_LISTA}', `<nav class="hpl-lista" aria-labelledby="hpl-lista-rubrik"><p class="hpl-lista-rubrik" id="hpl-lista-rubrik">`
       + `<span class="sr-only">Hållplatser på linje ${esc(d.linje)} med restid från ${esc(hpl)}</span><span aria-hidden="true">(Restid, minuter)</span></p><ol class="plain">${lista}</ol></nav>`);
   } else if (foljande.length) {
@@ -293,6 +302,7 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
   const forkl = '<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2><p>Tiderna avser tidigast möjliga avgångstid.</p>'
     + '<p>Varje rad är en timme och talen är minuter. En bokstav efter minuttalet hänvisar till Anmärkningar.</p></section>';
   return {
+    tryck,
     titel: `Avgångar från ${hpl} mot ${mot} – ${mode.toLowerCase()} ${d.linje}`,
     html: huvud(d, d.hpl[i].plats ? `<a class="platslank" href="#plats=${esc(d.hpl[i].plats)}">${SR('Hållplats ')}${esc(hpl)}${SR(' – alla linjer och avgångar från platsen')}</a>` : `<span>${SR('Hållplats ')}${esc(hpl)}</span>`,
       `${mode}${linjetyp(d) ? ` · ${esc(linjetyp(d))}` : ''} · Avgångar mot ${esc(mot)}${SR(', linje ' + esc(d.linje))}`, farg,
@@ -343,6 +353,35 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   a.tabIndex = -1; alla[j].tabIndex = 0; alla[j].focus();
 });
+
+/* ---------------- Utskrift på en sida ---------------- */
+// Hållplatstabellen ska rymmas på en A4. Utskriftsreglerna (@media print) kopieras en gång till en stilmall där de gäller
+// inuti .utskriftsprov; en kopia av sidan mäts där i sidans bredd (190 mm) och skalan sätts så att höjden ryms (273 mm).
+let provStil = null;
+function utskriftsprov() {
+  if (provStil) return;
+  const regler = [];
+  for (const ss of document.styleSheets) {
+    let rr; try { rr = ss.cssRules; } catch (e) { continue; }
+    for (const rg of rr) {
+      if (!(rg.media && [...rg.media].includes('print'))) continue;
+      for (const x of rg.cssRules) if (x.selectorText) regler.push(`${x.selectorText.split(',').map((t) => `.utskriftsprov ${t.trim()}`).join(',')}{${x.style.cssText}}`);
+    }
+  }
+  provStil = document.createElement('style'); provStil.textContent = regler.join('\n'); document.head.appendChild(provStil);
+}
+function anpassaUtskrift() {
+  const blad = document.querySelector('#resultat .sheet.hplblad'); if (!blad) return;
+  utskriftsprov();
+  const box = document.createElement('div');
+  box.className = 'utskriftsprov'; box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:718px;visibility:hidden;pointer-events:none';
+  const kopia = blad.cloneNode(true); kopia.style.setProperty('--tryckskala', '1'); kopia.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+  box.appendChild(kopia); document.body.appendChild(box);
+  const h = kopia.getBoundingClientRect().height; box.remove();
+  blad.style.setProperty('--tryckskala', Math.max(0.6, Math.min(1, 970 / h)).toFixed(3));
+}
+window.addEventListener('beforeprint', anpassaUtskrift);
 
 /* ---------------- Hållplatstabellens utseende ---------------- */
 // Klassisk (som SL:s tryckta stolptidtabeller, en tabell per dagtyp) eller kompakt (dagtyperna som kolumner). Valet sparas.
@@ -493,6 +532,8 @@ async function visa() {
     ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header><div class="bytrad">${byt}<button type="button" class="skrivut"><span aria-hidden="true">⎙</span> Skriv ut</button></div>`);
     const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
     if (d.natt) blad.dataset.natt = '';
+    if (res.tryck && res.tryck.lista) blad.dataset.tryckLista = res.tryck.lista;
+    if (res.tryck) anpassaUtskrift();
     if (d.hanvisning) (blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);
     if (d.bestallning) (blad.querySelector('.hanvisning') || blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend',
       `<p class="hanvisning" role="note"><b>Beställningstrafik.</b> ${esc(d.bestallning)} Tiderna i tabellen är ungefärliga – den exakta tiden får du när du bokar.</p>`);

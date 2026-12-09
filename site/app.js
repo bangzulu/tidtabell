@@ -251,12 +251,7 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
       return `<div class="dagblock dag-${kod}"><h3 class="dagrubrik" id="dr-${kod}">${dn}</h3><table class="hpl-tabell klassisk" aria-labelledby="dr-${kod}">`
         + `<caption class="sr-only">Avgångar från ${esc(hpl)} mot ${esc(mot)}, linje ${esc(d.linje)}, ${dn.toLowerCase()}, per timme.</caption><tbody>${rader}</tbody></table></div>`;
     }).join('');
-    // Linjens hållplatser i ordning, den här markerad (som "Zon"-spalten i de tryckta tabellerna)
-    const sedda = new Set();
-    const lista = d.hpl.map((h, k) => [h, k]).filter(([h]) => !sedda.has(h.namn) && sedda.add(h.namn)).map(([h, k]) => (k === i
-      ? `<li class="har" aria-current="location">${esc(h.namn)}</li>`
-      : `<li>${h.avg ? `<a href="${lankHpl(k)}">${esc(h.namn)}</a>` : esc(h.namn)}</li>`)).join('');
-    tabell = `<div class="klassisk-grid"><nav class="hpl-lista" aria-label="Hållplatser på linje ${esc(d.linje)}"><ol class="plain">${lista}</ol></nav>`
+    tabell = '<div class="klassisk-grid">${HPL_LISTA}'
       + `<div class="block dagblock-grid" role="region" tabindex="0" aria-label="Avgångar per timme">${block}</div></div>`;
   } else {
     const rader = timmar.map((h) => {
@@ -271,7 +266,20 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
   const minuter = (a, b) => (a === b ? `${a} minut${a !== 1 ? 'er' : ''}` : `${a} till ${b} minuter`);
   const foljande = d.hpl.map((h, k) => k).filter((k) => k > i && restider.has(k));
   let restidHtml = '';
-  if (foljande.length) {
+  if (tabellstil() === 'klassisk') {
+    // Linjens hållplatser i ordning med restiden hit (median, minuter) till vänster, den här markerad – som "Zon"-spalten
+    // i de tryckta tabellerna. Ersätter restidslinjen.
+    const sedda = new Set();
+    const lista = d.hpl.map((h, k) => [h, k]).filter(([h]) => !sedda.has(h.namn) && sedda.add(h.namn)).map(([h, k]) => {
+      const r = k > i && restider.get(k);
+      const min = r ? Math.floor(median(r) + 0.5) : '';
+      const tal = r ? SR(', ' + minuter(Math.min(...r), Math.max(...r))) : '';
+      const namn = k === i ? `${esc(h.namn)}${SR(', här')}` : h.avg ? `<a href="${lankHpl(k)}">${esc(h.namn)}${tal}</a>` : `${esc(h.namn)}${tal}`;
+      return `<li${k === i ? ' class="har" aria-current="location"' : ''}><span class="rmin" aria-hidden="true">${min}</span><span class="rnamn">${namn}</span></li>`;
+    }).join('');
+    tabell = tabell.replace('${HPL_LISTA}', `<nav class="hpl-lista" aria-labelledby="hpl-lista-rubrik"><p class="hpl-lista-rubrik" id="hpl-lista-rubrik">`
+      + `<span class="sr-only">Hållplatser på linje ${esc(d.linje)} med restid från ${esc(hpl)}</span><span aria-hidden="true">(Restid, minuter)</span></p><ol class="plain">${lista}</ol></nav>`);
+  } else if (foljande.length) {
     const pkt = [`<li class="slut fet"><span class="namn">${esc(hpl)}</span>${SR(', här')}</li>`].concat(foljande.map((k, n) => {
       const r = restider.get(k), med = Math.floor(median(r) + 0.5), a = Math.min(...r), b = Math.max(...r);
       const inre = `${esc(d.hpl[k].namn)}${SR(', ' + minuter(a, b))}`;
@@ -291,7 +299,10 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
       `<a class="nr" href="${lankLinje}"><span class="sr-only">Linjetidtabell för ${mode.toLowerCase()} linje </span>${esc(d.linje)}</a>`).replace('</h1></div>', `</h1><p class="undertitel" aria-hidden="true">Avgångar mot ${esc(mot)}</p></div>`)
       + `<main>${restidHtml}<div class="info"><section class="linjedest" aria-labelledby="linjedest"><h2 id="linjedest">Linjer och destinationer</h2><ul class="plain">${legend}</ul></section>`
       + `${forkl}${avvikande(d)}${anmarkningar(da, anvAnm)}</div><section id="tider" class="day${tabellstil() === 'klassisk' ? ' klassisk' : ''}" aria-labelledby="tider-rubrik">`
-      + `<div class="tider-huvud"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${stilval()}</div>${tabell}</section></main>` + fot(d),
+      + (tabellstil() === 'klassisk'
+        ? `<div class="tider-huvud tunn"><h2 class="sr-only" id="tider-rubrik">Avgångar per timme</h2>${stilval()}</div>`
+        : `<div class="tider-huvud"><h2 class="dayband" id="tider-rubrik">Avgångar per timme</h2>${stilval()}</div>`)
+      + `${tabell}</section></main>` + fot(d),
   };
 }
 

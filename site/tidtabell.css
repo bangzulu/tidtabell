@@ -490,8 +490,8 @@ tr.anm td{font-style:italic}
 .hpl-tabell.klassisk sup{font-size:.7em;vertical-align:-.15em;margin-left:1px}
 .hpl-tabell.klassisk tr.nu-rad th{box-shadow:inset -4px 0 0 var(--nu)}
 @media (max-width:760px){
-  .klassisk-grid{grid-template-columns:1fr;padding:12px 16px}
-  .hpl-lista{display:none}
+  .klassisk-grid{display:flex;flex-direction:column;padding:12px 16px}
+  .hpl-lista{order:2;margin-top:20px;border-top:2px solid var(--ink);padding-top:8px}
   .dagblock-grid{grid-template-columns:1fr}
 }
 @media print{
@@ -512,3 +512,17 @@ tr.anm td{font-style:italic}
 .hpl-tabell.klassisk .avg{margin:0 6px 0 0}
 .hpl-tabell.klassisk .avg .m{font-size:1rem;font-weight:400}
 @media print{.hpl-tabell.klassisk .avg .m{font-size:10.5px}.hpl-tabell.klassisk sup{font-size:7px}}
+
+/* Klassisk: ingen rubrikbar, bara en tunn linje med val av utseende till höger */
+.tider-huvud.tunn{background:none;border-top:2px solid var(--ink);margin:16px 24px 0;justify-content:flex-end}
+.tider-huvud.tunn .stilval{padding:6px 0 0}
+.tider-huvud.tunn .stilval button{border-color:#006699;color:#006699;background:#fff}
+.tider-huvud.tunn .stilval button[aria-pressed=true]{background:#006699;color:#fff}
+.tider-huvud.tunn .stilval button:focus-visible{outline:3px solid #006699}
+.klassisk .klassisk-grid{padding-top:4px}
+/* Hållplatslistan med restid till vänster */
+.hpl-lista-rubrik{margin:0 0 2px;font-size:.75rem;color:var(--muted)}
+.hpl-lista li{display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:baseline;padding:0 6px 0 0}
+.hpl-lista .rmin{text-align:right;padding-right:8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hpl-lista li.har .rmin{color:inherit}
+@media print{.tider-huvud.tunn{margin:8px 16px 0}.hpl-lista-rubrik{font-size:8px}}

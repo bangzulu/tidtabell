@@ -80,7 +80,7 @@ function avvikande(d) {
 }
 function anmarkningar(d, nycklar) {
   const k = [...nycklar].sort();
-  return k.length ? `<section aria-labelledby="anmarkningar"><h2 id="anmarkningar">Anmärkningar</h2><p class="anm-hjalp">Avmarkera en anmärkning för att tona ned de turerna i tabellen.</p>`
+  return k.length ? `<section class="anm-sek${k.length > 3 ? ' manga' : ''}" aria-labelledby="anmarkningar"><h2 id="anmarkningar">Anmärkningar</h2><p class="anm-hjalp">Avmarkera en anmärkning för att tona ned de turerna i tabellen.</p>`
     + k.map((x) => `<p class="anmval"><label><input type="checkbox" data-anmval="${x}" checked><b>${x}</b>&nbsp;&nbsp;${esc(d.anm[x])}</label></p>`).join('') + '</section>' : '';
 }
 

@@ -455,3 +455,7 @@ tr.anm td{font-style:italic}
 .hplblad .info{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column}
 }
 @media print{.linjeblad .linjediagram.manga:not(.restid) li{flex:1 0 19px;min-width:0}}
+
+/* Endast av-/påstigning och hållplatser som bara vissa turer trafikerar */
+.bara,.vissa{font-weight:700;margin-left:3px}
+.hanvisning b{font-weight:800}

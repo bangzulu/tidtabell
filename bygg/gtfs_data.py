@@ -94,19 +94,51 @@ def linjedata(L, stopp, punkter=(), plats=None):
         anr = G.med_forekomst(j['anrop'])
         for n, (k, a) in enumerate(anr):
             if a[3] and n < len(anr) - 1: pastig[k] += 1
+    # Per hållplats: hur många turer passerar (ligger mellan turens första och sista), stannar, tar upp och släpper av
+    spann, stannar, mitt, pa, av = Counter(), Counter(), Counter(), Counter(), Counter()
+    tur_info = []
+    for j in turer:
+        anr = G.med_forekomst(j['anrop'])
+        pos = [idx[k] for k, a in anr if k in idx]
+        if not pos: tur_info.append(None); continue
+        lo, hi = min(pos), max(pos)
+        for n in ordning[lo:hi + 1]: spann[n] += 1
+        for m, (k, a) in enumerate(anr):
+            stannar[k] += 1
+            if 0 < m < len(anr) - 1:
+                mitt[k] += 1; pa[k] += bool(a[3]); av[k] += bool(a[4])
+        tur_info.append((lo, hi, {k for k, a in anr}))
     hpl = []
     for i, n in enumerate(ordning):
         rad = alla_rader or i in (0, len(ordning) - 1) or andel[n] > 0
         h = {'namn': stopp[n[0]]['stop_name'], 'id': n[0], 'rad': rad, 'avg': pastig[n] > 0}
+        if mitt[n] and not pa[n] and av[n]: h['bara'] = 'av'       # som i SL:s tabeller: "Stannar endast för avstigning"
+        elif mitt[n] and not av[n] and pa[n]: h['bara'] = 'på'
+        if spann[n] >= 3 and stannar[n] <= 0.8 * spann[n]: h['vissa'] = True   # "Trafikeras endast av vissa turer"
         b = byten_nara(n[0], stopp, punkter, L['mode']) if punkter else []
         if b: h['byte'] = b
         if plats and plats.pid(n[0]): h['plats'] = plats.pid(n[0])
         hpl.append(h)
+    rad_av = {n: hpl[i]['rad'] for i, n in enumerate(ordning)}
+    # Turer som hoppar över hållplatser som inte är rader (de syns annars inte): "Stannar inte vid X och Y."
+    extra = []
+    for j, ti in zip(turer, tur_info):
+        e = []
+        if ti:
+            lo, hi, egna = ti
+            hopp = [stopp[n[0]]['stop_name'] for n in ordning[lo + 1:hi] if n not in egna and not rad_av[n] and stannar[n] >= 0.8 * spann[n]]
+            if 1 <= len(hopp) <= 3:
+                e.append('Stannar inte vid ' + (', '.join(hopp[:-1]) + ' och ' + hopp[-1] if len(hopp) > 1 else hopp[0]) + '.')
+        extra.append(e)
+    # Beställningstrafik: alla turer har samma bokningsanmärkning -> den blir en ruta för hela linjen
+    bok = [t for t in set.intersection(*[set(j['anm']) for j in turer]) if re.search(r'beställ|bokas|boka ', t, re.I)] if turer else []
+    bestallning = bok[0] if bok else None
+    tur_anm = [[t for t in j['anm'] if t != bestallning] + e for j, e in zip(turer, extra)]
     skyltar = {}; ut_turer = []
     anm = {}
-    for t, _ in Counter(t for j in turer for t in j['anm']).most_common():
+    for t, _ in Counter(t for ta in tur_anm for t in ta).most_common():
         anm[t] = chr(ord('A') + len(anm)) if len(anm) < 26 else f'Z{len(anm) - 25}'
-    for j in turer:
+    for j, ta in zip(turer, tur_anm):
         anr = G.med_forekomst(j['anrop']); c = []
         for n, (k, a) in enumerate(anr):
             ank = a[1] if n > 0 and a[4] else None
@@ -116,10 +148,30 @@ def linjedata(L, stopp, punkter=(), plats=None):
             c.append([idx[k], ank, avg, s])
         if len(c) < 2: continue
         t = {'d': j['kat'], 'c': c}
-        if j['anm']: t['a'] = sorted(anm[x] for x in j['anm'])
+        if ta: t['a'] = sorted(anm[x] for x in ta)
         ut_turer.append(t)
+    # Destination. Ringlinjer (turerna slutar där de börjar): "Norrtälje busstation–Harö–Norrtälje busstation",
+    # riktningen anges med första tabellhållplatsen ("Harö via Nysättra vägskäl"). Är skylten samma plats som
+    # starten (648Z "Rimbo" från Rimbo station) används sista hållplatsen.
+    start = hpl[0]['namn']
+    def samma(a, b):   # "Uppl. Väsby stn västra" ~ "Upplands Väsby station västra", "Rimbo" ~ "Rimbo station"
+        x, y = (P.fold(a).split() or [''])[0], (P.fold(b).split() or [''])[0]
+        return bool(x and y) and (x.startswith(y) or y.startswith(x))
+    ring = sum(1 for j in turer if j['anrop'][0][0] == j['anrop'][-1][0]) >= 0.8 * len(turer) if turer else False
+    mot, vand = L['dest'], None
+    if ring:
+        if samma(mot, start):
+            s0 = stopp[ordning[0][0]]
+            rader_ = [n for n in ordning if rad_av[n] and stopp[n[0]]['stop_name'] != start] or ordning[1:]
+            mot = stopp[max(rader_, key=lambda n: P.km(s0['lat'], s0['lon'], stopp[n[0]]['lat'], stopp[n[0]]['lon']))[0]]['stop_name']
+        vand = mot
+        via = next((h['namn'] for h in hpl[1:] if h['rad'] and h['namn'] != start), None)
+        if via and via != vand: mot = f'{vand} via {via}'
+    elif samma(mot, start) and hpl[-1]['namn'] != start:
+        mot = hpl[-1]['namn']
     return {
-        'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'mot': L['dest'],
+        'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'mot': mot,
+        **({'ring': True, 'vand': vand} if ring else {}), **({'bestallning': bestallning} if bestallning else {}),
         'giltig': {'fran': L['fran'].isoformat(), 'till': L['till'].isoformat()},
         'allaRader': alla_rader, 'hpl': hpl, 'skyltar': list(skyltar),
         'anm': {k: t for t, k in anm.items()}, 'turer': ut_turer, 'natt': L.get('natt', False),
@@ -171,7 +223,7 @@ def main():
             if f == f'{bas}.json': huvud = d; linjeposter.append((route_id, riktning, f, d))
         L = perioder[forval]
         post = index.setdefault(route_id, {'linje': L['linje'], 'trafikslag': L['mode'], 'typ': typ_av(L['beskrivning']), 'riktningar': []})
-        post['riktningar'].append({'r': riktning, 'mot': L['dest'], 'fran': huvud['hpl'][0]['namn'], 'fil': f'{bas}.json',
+        post['riktningar'].append({'r': riktning, 'mot': huvud['mot'], 'fran': huvud['hpl'][0]['namn'], 'fil': f'{bas}.json',
                                    'giltig': huvud['giltig'], 'perioder': len(lista)})
         antal['riktningar'] += 1; antal['med flera perioder'] += len(lista) > 1
     linjer = sorted(index.values(), key=lambda p: (ORDNING.index(p['trafikslag']) if p['trafikslag'] in ORDNING else 99,

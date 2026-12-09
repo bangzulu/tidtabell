@@ -109,13 +109,14 @@ function linjetabell(d, lankHpl) {
   const namn = (i) => d.hpl[i].namn;
   const rader = d.hpl.map((h, i) => ({ ...h, i })).filter((h) => h.rad);
   const radnamn = new Set(rader.map((r) => r.namn));
-  const rubrik = `${namn(0)}–${d.mot}`;
+  const rubrik = d.ring ? `${namn(0)}–${d.vand}–${namn(0)}` : `${namn(0)}–${d.mot}`;
   const antal = {};
   const etikett = rader.map((r, ri) => {
     antal[r.namn] = (antal[r.namn] || 0) + 1;
     let extra = antal[r.namn] > 1 ? ` (${ORDTAL[antal[r.namn]] || antal[r.namn] + ':e'} gången)` : '';
     if (ri === rader.length - 1) extra += ', ankomst';
-    return esc(r.namn) + (extra ? SR(extra) : '');
+    if (r.bara) extra += r.bara === 'av' ? ', endast avstigning' : ', endast påstigning';
+    return esc(r.namn) + (r.bara ? `<span class="bara" aria-hidden="true">${r.bara === 'av' ? '↓' : '↑'}</span>` : '') + (extra ? SR(extra) : '');
   });
   const turRubrik = (t) => {
     const f = t.c[0], l = t.c[t.c.length - 1];
@@ -167,15 +168,22 @@ function linjetabell(d, lankHpl) {
     if (radnamn.has(n)) cs.push('fet');
     if (!d.allaRader && radnamn.has(n)) extra.push('finns i tidtabellen');
     if (b.length) extra.push(byteText(b));
+    const h = d.hpl.find((x) => x.namn === n) || {};
+    const mark = (h.bara ? `<span class="bara" aria-hidden="true">${h.bara === 'av' ? '↓' : '↑'}</span>` : '') + (h.vissa ? '<span class="vissa" aria-hidden="true">*</span>' : '');
+    if (h.bara) extra.push(h.bara === 'av' ? 'endast avstigning' : 'endast påstigning');
+    if (h.vissa) extra.push('trafikeras endast av vissa turer');
     const ikoner = b.length ? `<span class="byte" aria-hidden="true">${b.map((x) => `<i>${x}</i>`).join('')}</span>` : '';
     const inre = `${esc(n)}${extra.length ? SR(', ' + extra.join(', ')) : ''}`;
     // Namnet länkar till hållplatstabellen (inte sista hållplatsen, där ingen kan stiga på)
     const namn = n in hplIndex ? `<a class="namn" href="${lankHpl(hplIndex[n])}">${inre}</a>` : `<span class="namn">${inre}</span>`;
-    return `<li class="${cs.join(' ')}">${namn}${ikoner}</li>`;
+    return `<li class="${cs.join(' ')}">${namn.replace(/<\/(a|span)>$/, `${mark}</$1>`)}${ikoner}</li>`;
   }).join('');
   const forkl = `<section aria-labelledby="forklaring"><h2 id="forklaring">Förklaring</h2>`
     + (d.allaRader ? '' : `<p>Alla hållplatser för linje ${esc(d.linje)} mot ${esc(d.mot)} finns ovan. Hållplatsnamn i fet stil förekommer i tidtabellen nedan.</p>`)
     + `<p>Tiderna avser tidigast möjliga avgångstid.</p><p><span aria-hidden="true">—&nbsp;&nbsp;Stannar inte</span>${SR('Ett streck i tabellen betyder att turen inte stannar vid hållplatsen.')}</p>`
+    + (d.hpl.some((h) => h.bara === 'av') ? '<p><span class="bara" aria-hidden="true">↓</span>&nbsp;&nbsp;Stannar endast för avstigning</p>' : '')
+    + (d.hpl.some((h) => h.bara === 'på') ? '<p><span class="bara" aria-hidden="true">↑</span>&nbsp;&nbsp;Stannar endast för påstigning</p>' : '')
+    + (d.hpl.some((h) => h.vissa) ? '<p><span class="vissa" aria-hidden="true">*</span>&nbsp;&nbsp;Trafikeras endast av vissa turer</p>' : '')
     + ['T', 'J', 'L'].filter((x) => allaByten.has(x)).map((x) => `<p class="bytesrad"><span class="byte" aria-hidden="true"><i>${x}</i></span>Byte till ${BYTE[x]}</p>`).join('')
     + '</section>';
   return {
@@ -440,6 +448,8 @@ async function visa() {
     const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
     if (d.natt) blad.dataset.natt = '';
     if (d.hanvisning) (blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend', `<p class="hanvisning" role="note">${esc(d.hanvisning)}</p>`);
+    if (d.bestallning) (blad.querySelector('.hanvisning') || blad.querySelector('.bytrad') || blad.querySelector('header')).insertAdjacentHTML('afterend',
+      `<p class="hanvisning" role="note"><b>Beställningstrafik.</b> ${esc(d.bestallning)} Tiderna i tabellen är ungefärliga – den exakta tiden får du när du bokar.</p>`);
     markeraNu();
     document.title = `${res.titel} (prototyp)`;
     status(i >= 0 ? `Visar avgångar från ${d.hpl[i].namn}, linje ${p.linje}.` : `Visar linjetidtabell för linje ${p.linje} mot ${rp.mot}.`);

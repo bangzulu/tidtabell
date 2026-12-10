@@ -41,7 +41,7 @@ tr.anm td{font-weight:700}
 td sup{font-size:.7em;font-weight:700;margin-left:1px}
 footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--rule);margin:28px 24px 0;padding-top:8px;font-weight:700;font-size:.8125rem}
 footer p{margin:0}
-@media (max-width:760px){
+@media screen and (max-width:760px){
 .linjediagram{display:block;padding:12px 24px}
 .linjediagram li{height:auto;padding:3px 0 3px 30px}
 .linjediagram li::before{left:9px;right:auto;top:0;bottom:0;width:5px;height:auto}
@@ -95,7 +95,7 @@ td{padding:1px 5px}
 .restid-sek .enhet{font-weight:400;color:var(--muted)}
 .linjediagram.restid{padding:120px 24px 28px 36px}
 .linjediagram .min{position:absolute;left:50%;top:22px;transform:translateX(-50%);font-size:.8125rem;font-weight:700;font-variant-numeric:tabular-nums}
-@media (max-width:760px){.linjediagram.restid{padding:8px 0}.linjediagram .min{position:static;transform:none;margin-left:8px}.linjediagram .min::after{content:" min"}}
+@media screen and (max-width:760px){.linjediagram.restid{padding:8px 0}.linjediagram .min{position:static;transform:none;margin-left:8px}.linjediagram .min::after{content:" min"}}
 @media print{.linjediagram.restid{padding:95px 16px 22px 30px}.restid-sek{padding:6px 16px 0}}
 .lbadge{display:inline-block;min-width:34px;padding:0 4px;margin-right:8px;border-radius:2px;background:var(--mode);color:var(--modetext,#fff);font-weight:700;font-size:.8125rem;text-align:center}
 .plain{list-style:none;padding:0;margin:0}.plain li{margin:0 0 4px}
@@ -127,7 +127,7 @@ h1[tabindex="-1"]:focus{outline:none}
 .diagram-scroll{overflow-x:auto;overflow-y:hidden}
 .diagram-scroll .linjediagram{overflow:visible;width:max-content;min-width:100%;padding-right:160px}
 .diagram-scroll:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
-@media (max-width:760px){.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;padding-right:24px}}
+@media screen and (max-width:760px){.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;padding-right:24px}}
 @media print{.diagram-scroll{overflow:visible}.diagram-scroll .linjediagram{width:auto;flex-wrap:wrap;row-gap:110px}}
 
 /* Periodval när tiderna ändras under perioden */
@@ -177,7 +177,7 @@ td{padding:2px 6px}
 .overdel.kort{display:grid;grid-template-columns:minmax(0,1fr) 440px;align-items:start;gap:0 8px}
 .overdel.kort .info{grid-template-columns:1fr 1fr;padding-top:24px;padding-left:0}
 }
-@media (max-width:760px){
+@media screen and (max-width:760px){
 :root{--indrag:24px}
 h1 .nr{min-width:0}
 .linjediagram{padding:12px 24px}
@@ -275,7 +275,7 @@ h1 .nr{min-width:0}
 @media (forced-colors:active){#sok-lista li[aria-selected=true]{outline:3px solid Highlight}.lage-ikon span{forced-color-adjust:none;border:2px solid CanvasText;background:Canvas;color:CanvasText}}
 .plats .block{padding:0;margin:0 0 12px;overflow-x:auto}
 .plats .block+.block{border-top:0}
-@media (max-width:480px){.plats-main{padding:12px 16px}.plats table{font-size:.875rem}.plats tbody th,.plats tbody td{padding-right:6px}}
+@media screen and (max-width:480px){.plats-main{padding:12px 16px}.plats table{font-size:.875rem}.plats tbody th,.plats tbody td{padding-right:6px}}
 
 /* Byt riktning */
 div.top{flex-wrap:wrap}
@@ -311,6 +311,7 @@ td.nu-kol,th.nu-kol{box-shadow:inset 3px 0 0 var(--nu)}
 .sheet.linjeblad{page:linjeblad}
 a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inherit!important}
 .bytrikt,.anm-hjalp,.perioder,.anmval input{display:none!important}
+.anmval{margin:0 0 3px}.anmval label{min-height:0}
 .nu-kol,.nu-rad th{box-shadow:none!important}
 .avg.nu-nasta{padding-left:0;margin-left:0}.avg.nu-nasta::before{display:none}.avg.nu-nasta .m{text-decoration:none}
 }
@@ -380,7 +381,7 @@ a,.linjediagram a.namn,h1 a.platslank{text-decoration:none!important;color:inher
 .app-head a.hem:hover{text-decoration:underline;text-underline-offset:3px}
 .app-head a.hem:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* Byt riktning: egen rad under rubriken i mobil */
-@media (max-width:760px){
+@media screen and (max-width:760px){
   .top .bytrikt{flex:1 1 100%;margin:8px 0 0;justify-content:center;order:10}
 }
 
@@ -489,7 +490,7 @@ tr.anm td{font-style:italic}
 .hpl-tabell.klassisk .avg{display:inline-block;min-width:2.6em}
 .hpl-tabell.klassisk sup{font-size:.7em;vertical-align:-.15em;margin-left:1px}
 .hpl-tabell.klassisk tr.nu-rad th{box-shadow:inset -4px 0 0 var(--nu)}
-@media (max-width:760px){
+@media screen and (max-width:760px){
   .klassisk-grid{display:flex;flex-direction:column;padding:12px 16px}
   .hpl-lista{order:2;margin-top:20px;border-top:2px solid var(--ink);padding-top:8px}
   .dagblock-grid{grid-template-columns:1fr}

@@ -5,7 +5,7 @@ Välj en SL-linje och se **linjetidtabellen**, eller välj en hållplats och se 
 ## Så fungerar det
 
 ```
-Trafiklab GTFS (sl.zip, ~60 MB)
+navets datarelease (gtfs.zip, ~50 MB, sl_sites.json, places.json)
    │  varje natt, GitHub Actions (.github/workflows/bygg.yml)
    ▼
 bygg/gtfs_data.py  →  site/data/linjer.json            (lista över linjer och riktningar)

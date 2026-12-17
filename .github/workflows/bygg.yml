@@ -1,10 +1,10 @@
 name: Bygg och publicera
 
-# Hämtar SL:s GTFS-data, gör om den till en JSON-fil per linje och riktning och publicerar sidan på GitHub Pages.
-# Nyckeln till Trafiklab (GTFS Regional Static) ligger som hemlighet: STATIC.
+# Hämtar SL:s GTFS-data från navets datarelease (bangzulu/navet), gör om den till en JSON-fil per linje och
+# riktning och publicerar sidan på GitHub Pages. Ingen egen Trafiklab-nyckel behövs.
 on:
   schedule:
-    - cron: '41 3 * * *'   # varje natt 03:41 UTC (04:41 svensk vintertid), efter att Samtrafiken publicerat dagens data
+    - cron: '41 3 * * *'   # varje natt 03:41 UTC (04:41 svensk vintertid), efter navets datarelease (ca 02:23 UTC)
   workflow_dispatch:
   push:
     branches: [main]
@@ -32,21 +32,15 @@ jobs:
         id: datum
         run: echo "idag=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
-      # GTFS-filen cachas per dygn, så att flera körningar samma dag (t.ex. efter push) inte förbrukar Trafiklab-kvoten.
-      - name: Cache för GTFS
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: sl.zip
-          key: gtfs-sl-${{ steps.datum.outputs.idag }}
-
-      - name: Hämta GTFS från Trafiklab
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          NYCKEL: ${{ secrets.STATIC }}
+      # GTFS, SL:s siter och stoppunkter kommer från navets datarelease (en hämtning per natt för alla prototyper).
+      - name: Hämta data från navet
         run: |
-          curl -fsS --retry 3 --compressed -o sl.zip "https://opendata.samtrafiken.se/gtfs/sl/sl.zip?key=${NYCKEL}"
-          ls -la sl.zip
+          BAS=https://github.com/bangzulu/navet/releases/latest/download
+          curl -fsSL --retry 3 -o sl.zip $BAS/gtfs.zip
+          curl -fsSL --retry 3 -o sl_siter.json $BAS/sl_sites.json
+          curl -fsSL --retry 3 -o sl_stoppunkter.json $BAS/sl_stop_points.json
+          curl -fsSL $BAS/meta.json
+          ls -la sl.zip sl_siter.json sl_stoppunkter.json
 
       - name: Vecka
         id: vecka
@@ -80,25 +74,6 @@ jobs:
           fi
           mv service.ny.json service.json
           rm -f sweden.pbf lan.pbf svc.pbf service.geojsonseq
-
-      # SL:s siter (med stopområden) och stopområdenas typ: ger platserna (Slussen, Odenplan … som en plats var).
-      # Svarar API:t inte används senaste lyckade hämtningen.
-      - name: Cache för SL-siter
-        uses: actions/cache@v4
-        with:
-          path: |
-            sl_siter.json
-            sl_stoppunkter.json
-          key: sl-siter-${{ steps.datum.outputs.idag }}
-          restore-keys: sl-siter-
-
-      - name: Hämta SL:s siter och stopområden
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          curl -fsSL --retry 3 --compressed -o siter.ny.json 'https://transport.integration.sl.se/v1/sites?expand=true' && mv siter.ny.json sl_siter.json
-          curl -fsSL --retry 3 --compressed -o stoppunkter.ny.json 'https://transport.integration.sl.se/v1/stop-points' && mv stoppunkter.ny.json sl_stoppunkter.json
-          ls -la sl_siter.json sl_stoppunkter.json
 
       - name: Gör om till JSON
         run: python bygg/gtfs_data.py sl.zip site/data

@@ -16,7 +16,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-TYPEAHEAD = 'https://raw.githubusercontent.com/bangzulu/typeahead/main/data/'
+TYPEAHEAD = 'https://github.com/bangzulu/navet/releases/latest/download/'   # navets datarelease (platsuppslagets places.json)
 MODE_BITS = {'metro': 1, 'train': 2, 'tram': 4, 'ferry': 8, 'bus': 16}
 OMR_TYP = {'METROSTN': 'Tunnelbana', 'RAILWSTN': 'Pendeltåg', 'BUSTERM': 'Buss', 'SHIPBER': 'Båt', 'FERRYBER': 'Båt'}
 ORDNING = ['Tunnelbana', 'Pendeltåg', 'Lokalbana', 'Spårvagn', 'Buss', 'Pendelbåt', 'Båt']

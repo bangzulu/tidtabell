@@ -33,7 +33,7 @@ cd site && python3 -m http.server 8000          # öppna http://localhost:8000
 
 ## Publicering
 
-Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln ligger som hemligheten `STATIC`. GTFS-filen cachas per dygn i Actions så att Trafiklab-kvoten räcker.
+Kräver en gång: **Settings → Pages → Source: GitHub Actions**. GTFS, SL:s siter och stoppunkter samt platsuppslagets platser hämtas från navets datarelease ([bangzulu/navet](https://github.com/bangzulu/navet)), så ingen Trafiklab-nyckel behövs.
 
 ## Begränsningar (prototyp)
 
@@ -43,7 +43,7 @@ Kräver en gång: **Settings → Pages → Source: GitHub Actions**. Nyckeln lig
 
 ## Platssidan och sök
 
-- En plats är en SL-site (Transport-API `/v1/sites?expand=true`, hämtas i bygget till `sl_siter.json` och `sl_stoppunkter.json`). Överlappande siter slås ihop: varje stopområde får en ägare, stationssiten (id 9000–9999) med flest stopområden, annars den minsta siten. Övriga siters namn blir sökord. Stopområden utan site grupperas som i [bangzulu/typeahead](https://github.com/bangzulu/typeahead), som också ger kommun och vikt till sökindexet.
+- En plats är en SL-site (Transport-API `/v1/sites?expand=true`, hämtas av navet och laddas ner i bygget som `sl_siter.json` och `sl_stoppunkter.json`). Överlappande siter slås ihop: varje stopområde får en ägare, stationssiten (id 9000–9999) med flest stopområden, annars den minsta siten. Övriga siters namn blir sökord. Stopområden utan site grupperas som i [bangzulu/typeahead](https://github.com/bangzulu/typeahead), som också ger kommun och vikt till sökindexet.
 - Sökmotorn är typeahead-repots `web/search.js`, kopierad till `site/sok.js` (aliaslistan till `site/sok-alias.json`). Linjer matchas på nummer och på alias från GTFS (`route_long_name`/`route_desc`: Saltsjöbanan, Röda linjen, blåbuss …).
 - Nattlinjer (minst 80 % av turerna startar 22–05) redovisas per natt: "Natt mot måndag–fredag" osv. Linjer som inte går att visa rättvisande ur GTFS får en hänvisning i `bygg/hanvisning.json` (linje -> text).
 - Realtidsavgångar (SL Transport-API) och störningar (SL Deviations-API) hämtas i webbläsaren med platsens SL-site-id.

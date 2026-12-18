@@ -1,0 +1,25 @@
+# Tidtabellen på Fly: en liten statisk server som byggs om varje natt (bygg.yml). Proxyn startar maskinen
+# vid besök och stänger den när ingen använder den.
+app = "tidtabell"
+primary_region = "arn"
+
+[build]
+  dockerfile = "fly/Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "60s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

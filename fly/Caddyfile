@@ -1,0 +1,10 @@
+# Tidtabellens statiska sajt (site/ med nattens data). Data ändras en gång per natt.
+:8080 {
+	root * /srv
+	encode zstd gzip
+	@data path /data/*
+	header @data Cache-Control "public, max-age=1800"
+	header /healthz Cache-Control "no-store"
+	respond /healthz "ok" 200
+	file_server
+}

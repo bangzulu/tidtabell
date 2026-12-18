@@ -12,7 +12,7 @@ bygg/gtfs_data.py  →  site/data/linjer.json            (lista över linjer och
                    →  site/data/sok.json               (sökindex: platser + linjer med alias)
                    →  site/data/platser/<id>.json      (platssidan: linjer, hållplatslägen, närliggande platser)
                       site/data/linjer/<linje>_<r>.json (en fil per linje och riktning, 5–150 kB)
-   │  GitHub Pages
+   │  Fly.io (tidtabell.fly.dev, Caddy, skalar till noll)
    ▼
 site/index.html + app.js  →  linjetabell eller hållplatstabell, byggd i webbläsaren
 ```
@@ -33,7 +33,7 @@ cd site && python3 -m http.server 8000          # öppna http://localhost:8000
 
 ## Publicering
 
-Kräver en gång: **Settings → Pages → Source: GitHub Actions**. GTFS, SL:s siter och stoppunkter samt platsuppslagets platser hämtas från navets datarelease ([bangzulu/navet](https://github.com/bangzulu/navet)), så ingen Trafiklab-nyckel behövs.
+Sajten körs på **https://tidtabell.fly.dev** (Fly-appen `tidtabell`: Caddy som serverar `site/`, se `fly.toml` och `fly/`). `bygg.yml` driftsätter varje natt och vid push, och kräver repo-hemligheten `FLY_API_TOKEN`. Den gamla adressen på GitHub Pages vidarekopplar till Fly (`vidarekoppling/`); saknas token eller misslyckas Fly publiceras hela sajten på Pages som reserv. GTFS, SL:s siter och stoppunkter samt platsuppslagets platser hämtas från navets datarelease ([bangzulu/navet](https://github.com/bangzulu/navet)), så ingen Trafiklab-nyckel behövs.
 
 ## Begränsningar (prototyp)
 

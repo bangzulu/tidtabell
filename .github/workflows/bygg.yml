@@ -21,6 +21,8 @@ concurrency:
 jobs:
   bygg:
     runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,9 +80,32 @@ jobs:
       - name: Gör om till JSON
         run: python bygg/gtfs_data.py sl.zip site/data
 
+      # Tidtabellen körs på Fly (tidtabell.fly.dev). Kräver repo-hemligheten FLY_API_TOKEN (Fly org-token).
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: env.FLY_API_TOKEN != ''
+      - name: Driftsätt på Fly
+        id: fly
+        if: env.FLY_API_TOKEN != ''
+        run: |
+          flyctl status -a tidtabell > /dev/null 2>&1 || flyctl apps create tidtabell --org personal
+          flyctl deploy . --remote-only --ha=false
+          flyctl ips list -a tidtabell --json | grep -q '"v4"\|shared_v4' || flyctl ips allocate-v4 --shared -a tidtabell
+          flyctl ips list -a tidtabell --json | grep -q '"v6"' || flyctl ips allocate-v6 -a tidtabell
+          U=https://tidtabell.fly.dev
+          for i in $(seq 1 12); do curl -fsS -o /dev/null --max-time 20 "$U/data/linjer.json" && break; sleep 10; done
+          curl -fsS --max-time 20 "$U/" | grep -q "Tidtabell" && curl -fsS --compressed --max-time 20 "$U/data/linjer.json" | python3 -c 'import sys,json;json.load(sys.stdin)'
+          echo "::notice title=tidtabell.fly.dev::$(curl -sS -o /dev/null -w '%{http_code} %{time_total}s' "$U/data/linjer.json")"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      # GitHub Pages: vidarekoppling till Fly när Fly fungerar, annars hela sajten som förut (reserv)
+      - name: Välj vad GitHub Pages ska visa
+        run: |
+          if [ "${{ steps.fly.outputs.ok }}" = "true" ]; then cp -r vidarekoppling pages; else cp -r site pages; fi
+          ls pages
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: pages
 
   publicera:
     needs: bygg

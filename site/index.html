@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="sv" data-tema="ljust">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tidtabeller – SL (prototyp)</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://navet-api.fly.dev/ui/v1/sl-stil.css" onerror="this.onerror=null;this.href='ui/sl-stil.css'">
 <link rel="stylesheet" href="tidtabell.css">
 <script src="sok.js" defer></script>
 <script src="app.js" defer></script>
@@ -12,11 +15,12 @@
 </head>
 <body>
 <a class="skip" href="#resultat">Hoppa till innehållet</a>
-<header class="app-head">
-  <p class="titel"><a href="./" class="hem"><b>Tidtabeller</b> · prototyp<span class="sr-only"> – till startsidan</span></a></p>
-  <p>Sök en plats eller en linje. Byggt från SL:s öppna data.</p>
-</header>
-<form id="sok-form" class="sok" role="search" aria-label="Sök plats eller linje">
+<div class="sl-topbar"><div class="sl-in"><span>Prototyp · inte SL:s officiella tjänst</span></div></div>
+<header class="sl-sidhuvud app-head"><div class="sl-in">
+  <nav aria-label="Tjänst"><a href="./" class="hem" aria-current="page">Tidtabeller<span class="sr-only"> – till startsidan</span></a></nav>
+</div></header>
+<div class="sokband"><form id="sok-form" class="sok" role="search" aria-label="Sök plats eller linje">
+  <p class="sok-rubrik" role="heading" aria-level="1">Vilken tidtabell vill du se?</p>
   <label for="sok">Sök plats eller linje</label>
   <div class="combo">
     <input id="sok" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sok-lista" aria-describedby="sok-hjalp" autocomplete="off" spellcheck="false">
@@ -42,10 +46,10 @@
   </div>
   <button type="submit">Visa tidtabell</button>
 </form>
-</details>
+</details></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <div id="resultat" tabindex="-1"></div>
-<footer class="app-fot"><p id="version">Tidtabellerna räknas fram i webbläsaren från förberedd data per linje.</p></footer>
+<footer class="sl-sidfot app-fot"><div class="sl-in"><p id="version">Tidtabellerna räknas fram i webbläsaren från förberedd data per linje. Data: SL/Samtrafiken via Trafiklab (CC0).</p></div></footer>
 <noscript><p class="status">Prototypen behöver JavaScript.</p></noscript>
 </body>
 </html>

@@ -554,3 +554,48 @@ tr.anm td{font-style:italic}
 .hplblad .undertitel{display:block;margin:0;color:#fff;font-weight:700;font-size:1.125rem}
 .hplblad .linjedest{display:none}
 }
+
+/* ---- SL-stil (navet ui/v1) för sidhuvud, sök och startsida. Tidtabellsbladen ovan behåller sitt tryckta utseende. ---- */
+body{font-family:var(--font)}
+.app-head{padding:0;background:var(--header);color:var(--header-ink)}
+.app-head .sl-in{min-height:88px}
+.app-head a.hem{color:inherit;padding:0}
+.app-head a.hem:hover{text-decoration:underline}
+.app-head a.hem:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.sokband{background:var(--section)}
+.sok{padding:var(--s-6) max(16px,2vw) var(--s-3);max-width:var(--container)}
+.sok-rubrik{font-family:var(--font-display);font-weight:var(--vikt-fet);font-size:calc(var(--fs-m) * var(--skala-rubrik));line-height:var(--lh-m);margin:0 0 var(--s-4)}
+.sok label{font-size:var(--fs-body)}
+.combo{max-width:var(--brodtext)}
+.sok input{border:var(--kant) solid var(--field-border);border-radius:var(--r);background:var(--surface);min-height:48px}
+.sok input:focus-visible{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.hjalp{color:var(--muted)}
+.valj-lista{max-width:var(--container);padding:0 max(16px,2vw) var(--s-4);margin:0 auto}
+.valj-lista summary{color:var(--link)}
+.valj button{background:var(--cta);color:var(--cta-ink)}
+.valj select{border:var(--kant) solid var(--field-border);border-radius:var(--r)}
+/* Bladen (linje- och platssidor) får mindre sökband så att tabellen syns direkt */
+body:not(.start) .sok-rubrik{display:none}
+body:not(.start) .sok{padding-top:var(--s-4)}
+.app-fot{max-width:none;padding:0;margin-top:var(--s-8);color:var(--topbar-ink)}
+.app-fot p{margin:0;max-width:var(--brodtext)}
+/* Startsidan: linjerna per trafikslag */
+.alla-linjer{max-width:var(--container);margin:var(--s-6) auto 0;padding:0 max(16px,2vw)}
+.alla-linjer h2{font-size:calc(var(--fs-s) * var(--skala-rubrik));line-height:var(--lh-s);margin:0 0 var(--s-1)}
+.alla-linjer .hjalp{margin:0 0 var(--s-4)}
+.linjegrupp{padding:var(--s-4) 0;border-top:1px solid var(--line)}
+.linjegrupp h3{font-size:calc(var(--fs-xxs) * var(--skala-rubrik));line-height:var(--lh-xxs);margin:0 0 var(--s-3);display:flex;gap:var(--s-2);align-items:baseline}
+.antal{font-family:var(--font);font-weight:var(--vikt-text);color:var(--muted);font-size:var(--fs-small)}
+.brickor{margin-top:0}
+.bricka{min-height:44px;transition:none}
+.bricka:hover,.bricka:focus-visible{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:3px}
+.bricka:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.bussserier{display:flex;flex-direction:column}
+.bussserie{border-bottom:1px solid var(--line)}
+.bussserie:first-child{border-top:1px solid var(--line)}
+.bussserie summary{display:flex;align-items:center;gap:var(--s-3);min-height:var(--klickyta,44px);cursor:pointer;font-weight:var(--vikt-fet);color:var(--link);list-style-position:inside}
+.bussserie summary .antal{margin-left:auto}
+.bussserie[open]{padding-bottom:var(--s-3)}
+body:not(.start) .sok{padding-bottom:0}
+body:not(.start) .sok .hjalp{display:none}
+body:not(.start) .valj-lista{padding-bottom:var(--s-2)}

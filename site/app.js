@@ -334,17 +334,39 @@ const tabellLinje = (l) => (linjePost(l) ? l : /S$/i.test(l) && linjePost(l.slic
 /* ---------------- Alla linjer (startsidan) ---------------- */
 // Linjebrickor i nummerordning (1, 2 … 10, 10X …). Tab går in i listan en gång, piltangenterna flyttar mellan brickorna.
 const nrOrdning = (a, b) => (parseInt(a, 10) || 1e9) - (parseInt(b, 10) || 1e9) || a.localeCompare(b, 'sv');
+// Startsidan: linjerna grupperade per trafikslag. Spårtrafik och båt syns direkt; bussarna (500+) ligger i hopfällda nummerserier.
+const GRUPPER = [['Tunnelbana', (l) => l.trafikslag === 'Tunnelbana'], ['Pendeltåg', (l) => l.trafikslag === 'Pendeltåg'],
+  ['Lokalbana och spårväg', (l) => l.trafikslag === 'Lokalbana' || l.trafikslag === 'Spårvagn'], ['Pendelbåt', (l) => l.trafikslag === 'Pendelbåt']];
+function brickor(linjer, id) {
+  return `<ul class="plain brickor" aria-describedby="alla-hjalp"${id ? ` id="${id}"` : ''}>${linjer.map((l, i) => `<li><a class="bricka" href="#linje=${encodeURIComponent(l.linje)}"`
+    + ` style="${stil(l.linje, l.trafikslag, l.typ)}" tabindex="${i ? -1 : 0}">${SR(`${l.trafikslag} linje `)}${esc(l.linje)}</a></li>`).join('')}</ul>`;
+}
 function allaLinjer() {
   if (!index) return '';
   const linjer = [...index.linjer].sort((a, b) => nrOrdning(a.linje, b.linje));
+  const grupp = (rubrik, ls) => (ls.length ? `<section class="linjegrupp"><h3>${rubrik}</h3>${brickor(ls)}</section>` : '');
+  const bussar = linjer.filter((l) => l.trafikslag === 'Buss');
+  const serier = new Map();
+  for (const l of bussar) {
+    const nr = parseInt(l.linje, 10);
+    const k = l.typ === 'Närtrafiken' ? 'Närtrafiken' : l.typ === 'Ersättningsbuss' ? 'Ersättningsbussar'
+      : !nr ? 'Övriga' : nr < 100 ? 'Linje 1–99' : `Linje ${Math.floor(nr / 100) * 100}–${Math.floor(nr / 100) * 100 + 99}`;
+    if (!serier.has(k)) serier.set(k, []); serier.get(k).push(l);
+  }
+  const ordning = (k) => (k.startsWith('Linje') ? parseInt(k.slice(6), 10) : k === 'Närtrafiken' ? 1e4 : k === 'Ersättningsbussar' ? 1e4 + 1 : 1e4 + 2);
+  const busshtml = [...serier.keys()].sort((a, b) => ordning(a) - ordning(b)).map((k) => {
+    const ls = serier.get(k);
+    return `<details class="bussserie"><summary><span>${k}</span><span class="antal">${ls.length} linjer</span></summary>${brickor(ls)}</details>`;
+  }).join('');
   return `<section class="alla-linjer" aria-labelledby="alla-rubrik"><h2 id="alla-rubrik">Alla linjer</h2>`
-    + '<p class="hjalp" id="alla-hjalp">Välj en linje för att se linjetidtabellen. Med tangentbordet: piltangenterna flyttar mellan linjerna.</p>'
-    + `<ul class="plain brickor" aria-describedby="alla-hjalp">${linjer.map((l, i) => `<li><a class="bricka" href="#linje=${encodeURIComponent(l.linje)}"`
-      + ` style="${stil(l.linje, l.trafikslag, l.typ)}" tabindex="${i ? -1 : 0}">${SR(`${l.trafikslag} linje `)}${esc(l.linje)}</a></li>`).join('')}</ul></section>`;
+    + '<p class="hjalp" id="alla-hjalp">Välj en linje för att se linjetidtabellen. Med tangentbordet: piltangenterna flyttar mellan linjerna i en grupp.</p>'
+    + GRUPPER.map(([rubrik, f]) => grupp(rubrik, linjer.filter(f))).join('')
+    + (bussar.length ? `<section class="linjegrupp"><h3>Buss <span class="antal">${bussar.length} linjer</span></h3><div class="bussserier">${busshtml}</div></section>` : '')
+    + '</section>';
 }
 document.addEventListener('keydown', (e) => {
   const a = e.target.closest && e.target.closest('.brickor .bricka'); if (!a) return;
-  const alla = [...document.querySelectorAll('.brickor .bricka')], i = alla.indexOf(a);
+  const alla = [...a.closest('.brickor').querySelectorAll('.bricka')], i = alla.indexOf(a);
   // Antal brickor per rad räknas fram ur layouten, så att pil upp/ner går rakt upp/ner
   const perRad = alla.findIndex((x) => x.offsetTop !== alla[0].offsetTop);
   const steg = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRad > 0 ? perRad : 1, ArrowUp: perRad > 0 ? -perRad : -1 }[e.key];
@@ -510,6 +532,7 @@ async function fyllHpl(p, r, valdId) {
 async function visa() {
   const h = lasHash(), ut = $('resultat');
   if (h.plats) return visaPlats(h.plats);
+  document.body.classList.toggle('start', !location.hash);
   if (!location.hash) { ut.innerHTML = allaLinjer(); document.title = 'Tidtabeller – SL (prototyp)'; return; }
   if (!h.linje || !index) return;   // t.ex. #resultat från hopplänken: behåll det som visas
   const p = linjePost(h.linje);
@@ -529,7 +552,7 @@ async function visa() {
     const lank = (k) => hashFor(p.linje, rp.r, d.hpl[k].id, period);
     const res = i >= 0 ? hallplatstabell(d, i, lank, hashFor(p.linje, rp.r, '', period)) : linjetabell(d, lank);
     const byt = await bytRiktning(p, rp, i >= 0 ? d.hpl[i] : null);
-    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header><div class="bytrad">${byt}<button type="button" class="skrivut"><span aria-hidden="true">⎙</span> Skriv ut</button></div>`);
+    ut.innerHTML = periodval(d, (x) => hashFor(p.linje, rp.r, i >= 0 ? d.hpl[i].id : '', x.fran)) + res.html.replace('</header>', `</header><div class="bytrad">${byt}<button type="button" class="skrivut"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v4H7zM5 8h14a2 2 0 0 1 2 2v6h-3v5H6v-5H3v-6a2 2 0 0 1 2-2zm3 7v4h8v-4zm9-5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg> Skriv ut</button></div>`);
     const blad = ut.querySelector('.sheet'); blad.classList.add(res.linje ? 'linjeblad' : 'hplblad');
     if (d.natt) blad.dataset.natt = '';
     if (res.tryck && res.tryck.lista) blad.dataset.tryckLista = res.tryck.lista;

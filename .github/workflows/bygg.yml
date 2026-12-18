@@ -80,6 +80,13 @@ jobs:
       - name: Gör om till JSON
         run: python bygg/gtfs_data.py sl.zip site/data
 
+      # Reservkopia av navets gemensamma UI (används bara om navet-api inte svarar)
+      - name: Reservkopia av navet/ui
+        run: |
+          mkdir -p site/ui
+          curl -fsSL https://github.com/bangzulu/navet/archive/refs/heads/main.tar.gz | tar xz --strip-components=3 -C site/ui navet-main/ui/v1
+          ls site/ui
+
       # Tidtabellen körs på Fly (tidtabell.fly.dev). Kräver repo-hemligheten FLY (Fly org-token).
       - uses: superfly/flyctl-actions/setup-flyctl@master
         if: env.FLY_API_TOKEN != ''

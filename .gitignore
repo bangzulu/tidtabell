@@ -1,3 +1,4 @@
 site/data/
 *.zip
 __pycache__/
+site/ui/

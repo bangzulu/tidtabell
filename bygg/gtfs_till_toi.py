@@ -13,7 +13,7 @@ Det som GTFS saknar och som räknas fram här:
   börjar perioden vid skiftet.
 - Fritextanmärkningar från trafikplaneringen finns inte i GTFS.
 """
-import csv, io, sys, zipfile, argparse, re
+import csv, io, zipfile, argparse, re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path

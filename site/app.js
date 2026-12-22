@@ -280,7 +280,6 @@ function hallplatstabell(d, i, lankHpl, lankLinje) {
     }).join('');
     // Utskrift: långa hållplatslistor kortas, först till hållplatserna härifrån, sedan till tabellhållplatserna.
     const unika = [...sedda];
-    const iNamn = unika.indexOf(d.hpl[i].namn);
     const efter = d.hpl.filter((h, k) => k >= i).map((h) => h.namn).filter((n, k2, a) => a.indexOf(n) === k2);
     let listRader = unika.length, listLage = '';
     if (listRader > 46) { listLage = 'efter'; listRader = efter.length; }
